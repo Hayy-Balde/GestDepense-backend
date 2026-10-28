@@ -104,7 +104,23 @@ class SettingsController extends Controller
 
     public function deleteAccount(Request $request)
     {
+        // Une suppression de compte est irréversible : un jeton volé ne doit
+        // pas suffire. On exige le mot de passe courant, comme pour un
+        // changement de mot de passe.
+        $validated = $request->validate([
+            'password' => 'required|string',
+        ]);
+
         $user = $request->user();
+
+        if (! Hash::check($validated['password'], $user->password)) {
+            throw ValidationException::withMessages([
+                'password' => ['Le mot de passe est incorrect.'],
+            ]);
+        }
+
+        $this->audit->log(AuditService::ACCOUNT_DELETED, $user);
+
         $user->tokens()->delete();
         $user->delete();
 
@@ -152,7 +168,21 @@ class SettingsController extends Controller
 
     public function enable2fa(Request $request)
     {
+        // Sans ré-authentification, un jeton volé permettrait d'activer une 2FA
+        // contrôlée par l'attaquant et de verrouiller la victime hors de son
+        // compte. Le mot de passe courant est donc exigé avant de générer un
+        // nouveau secret.
+        $validated = $request->validate([
+            'password' => 'required|string',
+        ]);
+
         $user = $request->user();
+
+        if (! Hash::check($validated['password'], $user->password)) {
+            throw ValidationException::withMessages([
+                'password' => ['Le mot de passe est incorrect.'],
+            ]);
+        }
 
         if ($user->two_factor_confirmed_at) {
             return response()->json(['message' => '2FA déjà activée.'], 400);
@@ -217,11 +247,20 @@ class SettingsController extends Controller
 
     public function disable2fa(Request $request)
     {
-        $request->validate([
+        // Désactiver la 2FA affaiblit durablement le compte : on exige à la
+        // fois le facteur TOTP et le mot de passe courant.
+        $validated = $request->validate([
+            'password' => 'required|string',
             'code' => 'required|string|size:6',
         ]);
 
         $user = $request->user();
+
+        if (! Hash::check($validated['password'], $user->password)) {
+            throw ValidationException::withMessages([
+                'password' => ['Le mot de passe est incorrect.'],
+            ]);
+        }
 
         if (! $user->two_factor_secret) {
             return response()->json(['message' => '2FA non activée.'], 400);
@@ -229,7 +268,7 @@ class SettingsController extends Controller
 
         $otp = TOTP::create($user->two_factor_secret);
 
-        if (! $otp->verify($request->code, null, 1)) {
+        if (! $otp->verify($validated['code'], null, 1)) {
             throw ValidationException::withMessages([
                 'code' => ['Code invalide.'],
             ]);

@@ -45,6 +45,13 @@ class RateLimitingServiceProvider extends ServiceProvider
             return Limit::perMinute(10)->by($this->throttleKey($request));
         });
 
+        // Renvoi d'email de vérification : trois envois par minute suffisent.
+        // Sans cette limite, un compte non vérifié pourrait déclencher un envoi
+        // massif de messages vers sa boîte (ou celle d'un tiers).
+        RateLimiter::for('verification', function (Request $request) {
+            return Limit::perMinute(3)->by($this->throttleKey($request));
+        });
+
         // Écritures : limite plus basse, les lectures restent généreuses.
         RateLimiter::for('writes', function (Request $request) {
             return Limit::perMinute(60)->by($this->throttleKey($request));

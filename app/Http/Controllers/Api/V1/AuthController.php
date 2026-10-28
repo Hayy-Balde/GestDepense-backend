@@ -207,9 +207,36 @@ class AuthController extends Controller
 
     public function updateProfile(Request $request)
     {
+        // Ancien endpoint `/auth/user` : il acceptait n'importe quelle valeur
+        // pour currency_code/timezone/locale/preferences, sans validation.
+        // On applique désormais les mêmes règles que `/auth/preferences`.
+        $validated = $request->validate([
+            'name' => 'sometimes|string|max:255',
+            'currency_code' => 'sometimes|string|size:3',
+            'timezone' => 'sometimes|string|max:50',
+            'locale' => 'sometimes|string|size:2',
+            'preferences' => 'sometimes|array',
+            'preferences.theme' => 'sometimes|in:light,dark,system',
+            'preferences.compact_mode' => 'sometimes|boolean',
+            'preferences.notifications_enabled' => 'sometimes|boolean',
+            'preferences.push_notifications' => 'sometimes|boolean',
+            'preferences.weekly_report' => 'sometimes|boolean',
+            'preferences.monthly_report' => 'sometimes|boolean',
+            'preferences.newsletter' => 'sometimes|boolean',
+        ]);
+
         $user = $request->user();
-        $user->update($request->only(['name', 'currency_code', 'timezone', 'locale', 'preferences']));
-        return response()->json($user);
+
+        if (isset($validated['preferences'])) {
+            $validated['preferences'] = array_merge(
+                $user->preferences ?? [],
+                $validated['preferences'],
+            );
+        }
+
+        $user->update($validated);
+
+        return response()->json($user->fresh());
     }
 
     public function forgotPassword(Request $request)

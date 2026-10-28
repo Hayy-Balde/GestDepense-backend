@@ -10,8 +10,9 @@ use Illuminate\Support\Facades\Schedule;
  * Plan des tâches.
  *
  * Le projet ne possédait aucun planificateur : les jobs de renouvellement
- * étaient donc présents en base de code mais jamais exécutés. Render n'exécute
- * un cron que pour les tâches déclarées ici.
+ * étaient donc présents en base de code mais jamais exécutés. Un cron (ou un
+ * timer systemd) doit appeler `php artisan schedule:run` chaque minute pour
+ * exécuter les tâches déclarées ici.
  */
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\EmailVerificationController;
 use App\Http\Controllers\Api\V1\SettingsController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -16,6 +17,12 @@ Route::post('auth/oauth/exchange', 'App\Http\Controllers\Api\V1\SocialAuthContro
 
 // Auth Routes
 Route::prefix('v1/auth')->group(function () {
+    // Lien signé envoyé par email : accessible sans jeton, car il peut être
+    // ouvert depuis n'importe quel appareil.
+    Route::get('email/verify/{id}/{hash}', [EmailVerificationController::class, 'verify'])
+        ->middleware('throttle:6,1')
+        ->name('verification.verify');
+
     Route::post('register', 'App\Http\Controllers\Api\V1\AuthController@register')->middleware('throttle:auth');
     Route::post('login', 'App\Http\Controllers\Api\V1\AuthController@login')->middleware('throttle:auth');
     Route::post('login/2fa', 'App\Http\Controllers\Api\V1\AuthController@verifyTwoFactorLogin')->middleware('throttle:sensitive');
@@ -24,34 +31,41 @@ Route::prefix('v1/auth')->group(function () {
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('logout', 'App\Http\Controllers\Api\V1\AuthController@logout');
+        // `/user` reste accessible aux comptes non vérifiés : le frontend en a
+        // besoin pour savoir où rediriger après un rechargement de page.
         Route::get('user', 'App\Http\Controllers\Api\V1\AuthController@user');
-        Route::put('user', 'App\Http\Controllers\Api\V1\AuthController@updateProfile');
         Route::post('verify-password', 'App\Http\Controllers\Api\V1\AuthController@verifyPassword');
+        Route::post('email/verification-notification', [EmailVerificationController::class, 'resend'])
+            ->middleware('throttle:verification');
 
-        // Settings
-        Route::get('profile', [SettingsController::class, 'profile']);
-        Route::put('profile', [SettingsController::class, 'updateProfile']);
-        Route::put('preferences', [SettingsController::class, 'updatePreferences']);
-        Route::put('password', [SettingsController::class, 'updatePassword'])->middleware('throttle:sensitive');
-        Route::delete('account', [SettingsController::class, 'deleteAccount'])->middleware('throttle:sensitive');
+        Route::middleware('verified')->group(function () {
+            Route::put('user', 'App\Http\Controllers\Api\V1\AuthController@updateProfile');
 
-        // Sessions
-        Route::get('sessions', [SettingsController::class, 'sessions']);
-        Route::delete('sessions/{id}', [SettingsController::class, 'revokeSession']);
+            // Settings
+            Route::get('profile', [SettingsController::class, 'profile']);
+            Route::put('profile', [SettingsController::class, 'updateProfile']);
+            Route::put('preferences', [SettingsController::class, 'updatePreferences']);
+            Route::put('password', [SettingsController::class, 'updatePassword'])->middleware('throttle:sensitive');
+            Route::delete('account', [SettingsController::class, 'deleteAccount'])->middleware('throttle:sensitive');
 
-        // Avatar
-        Route::post('avatar', [SettingsController::class, 'updateAvatar']);
+            // Sessions
+            Route::get('sessions', [SettingsController::class, 'sessions']);
+            Route::delete('sessions/{id}', [SettingsController::class, 'revokeSession']);
 
-        // 2FA
-        Route::get('2fa', [SettingsController::class, 'twoFactorStatus']);
-        Route::post('2fa/enable', [SettingsController::class, 'enable2fa'])->middleware('throttle:sensitive');
-        Route::post('2fa/verify', [SettingsController::class, 'verify2fa'])->middleware('throttle:sensitive');
-        Route::post('2fa/disable', [SettingsController::class, 'disable2fa'])->middleware('throttle:sensitive');
+            // Avatar
+            Route::post('avatar', [SettingsController::class, 'updateAvatar']);
+
+            // 2FA
+            Route::get('2fa', [SettingsController::class, 'twoFactorStatus']);
+            Route::post('2fa/enable', [SettingsController::class, 'enable2fa'])->middleware('throttle:sensitive');
+            Route::post('2fa/verify', [SettingsController::class, 'verify2fa'])->middleware('throttle:sensitive');
+            Route::post('2fa/disable', [SettingsController::class, 'disable2fa'])->middleware('throttle:sensitive');
+        });
     });
 });
 
 // Protected API Routes
-Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
+Route::prefix('v1')->middleware(['auth:sanctum', 'verified'])->group(function () {
     // Accounts
     Route::apiResource('accounts', 'App\Http\Controllers\Api\V1\AccountController');
 

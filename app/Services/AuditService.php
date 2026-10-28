@@ -47,6 +47,8 @@ class AuditService
 
     public const ACCESS_DENIED = 'auth.access.denied';
 
+    public const ACCOUNT_DELETED = 'auth.account.deleted';
+
     /**
      * Enregistre un événement système, non rattaché à une ligne en base.
      */

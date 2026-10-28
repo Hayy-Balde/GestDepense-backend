@@ -10,7 +10,7 @@ class AuthService
 {
     public function registerUser(array $data): User
     {
-        return User::create([
+        $user = User::create([
             'name' => $data['name'],
             'email' => $data['email'],
             'password' => Hash::make($data['password']),
@@ -25,6 +25,16 @@ class AuthService
                 'monthly_report' => true,
             ],
         ]);
+
+        try {
+            $user->sendEmailVerificationNotification();
+        } catch (\Throwable $e) {
+            // Un incident SMTP ne doit pas annuler l'inscription : l'utilisateur
+            // pourra demander un nouveau lien depuis la page de vérification.
+            report($e);
+        }
+
+        return $user;
     }
 
     public function authenticate(string $email, string $password): User

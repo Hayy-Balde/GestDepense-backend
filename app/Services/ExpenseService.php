@@ -22,7 +22,13 @@ class ExpenseService
             $expense = Expense::create($data);
 
             if (isset($data['account_id']) && !$expense->caisse_id) {
-                $account = Account::findOrFail($data['account_id']);
+                $accounts = $this->lockAccounts([$data['account_id']]);
+                $account = $accounts[$data['account_id']] ?? null;
+
+                if (! $account) {
+                    throw new \Illuminate\Database\Eloquent\ModelNotFoundException();
+                }
+
                 $amount = $this->convertToAccountCurrency((float) $expense->amount, $expense->currency_code, $account);
                 $account->decrement('balance', $amount);
 
@@ -38,7 +44,13 @@ class ExpenseService
             }
 
             if ($expense->caisse_id) {
-                $caisse = Caisse::findOrFail($expense->caisse_id);
+                $caisses = $this->lockCaisses([$expense->caisse_id]);
+                $caisse = $caisses[$expense->caisse_id] ?? null;
+
+                if (! $caisse) {
+                    throw new \Illuminate\Database\Eloquent\ModelNotFoundException();
+                }
+
                 $this->movements->spendFromCaisse($expense->user_id, $caisse, (float) $expense->amount, "Dépense : {$expense->title}");
             }
 
@@ -58,10 +70,16 @@ class ExpenseService
     public function deleteExpense(string $id)
     {
         return \Illuminate\Support\Facades\DB::transaction(function () use ($id) {
-            $expense = Expense::findOrFail($id);
+            $expense = Expense::whereKey($id)->lockForUpdate()->firstOrFail();
 
             if ($expense->account_id && !$expense->caisse_id) {
-                $account = Account::findOrFail($expense->account_id);
+                $accounts = $this->lockAccounts([$expense->account_id]);
+                $account = $accounts[$expense->account_id] ?? null;
+
+                if (! $account) {
+                    throw new \Illuminate\Database\Eloquent\ModelNotFoundException();
+                }
+
                 $amount = $this->convertToAccountCurrency((float) $expense->amount, $expense->currency_code, $account);
                 $account->increment('balance', $amount);
 
@@ -77,7 +95,13 @@ class ExpenseService
             }
 
             if ($expense->caisse_id) {
-                $caisse = Caisse::findOrFail($expense->caisse_id);
+                $caisses = $this->lockCaisses([$expense->caisse_id]);
+                $caisse = $caisses[$expense->caisse_id] ?? null;
+
+                if (! $caisse) {
+                    throw new \Illuminate\Database\Eloquent\ModelNotFoundException();
+                }
+
                 $this->movements->revertExpenseFromCaisse($expense->user_id, $caisse, (float) $expense->amount, "Suppression de dépense : {$expense->title}");
             }
 
@@ -97,7 +121,7 @@ class ExpenseService
     public function updateExpense(string $id, array $data)
     {
         return \Illuminate\Support\Facades\DB::transaction(function () use ($id, $data) {
-            $expense = Expense::findOrFail($id);
+            $expense = Expense::whereKey($id)->lockForUpdate()->firstOrFail();
 
             // Défense en profondeur : même avec une liste blanche côté contrôleur,
             // on refuse toute tentative de changer le propriétaire de la ligne.
@@ -129,9 +153,14 @@ class ExpenseService
                 || $oldAmount !== $newAmount
                 || $oldCurrency !== $newCurrency;
 
+            // Verrouille tous les comptes/caisses concernés en une fois, dans
+            // un ordre stable, avant de toucher aux soldes.
+            $accounts = $this->lockAccounts([$oldAccountId, $newAccountId]);
+            $caisses = $this->lockCaisses([$oldCaisseId, $newCaisseId]);
+
             // Restore old account balance (only if the old expense was account-funded)
             if ($oldAccountId && !$oldCaisseId) {
-                $account = Account::find($oldAccountId);
+                $account = $accounts[$oldAccountId] ?? null;
                 if ($account) {
                     $amount = $this->convertToAccountCurrency($oldAmount, $oldCurrency, $account);
                     $account->increment('balance', $amount);
@@ -152,7 +181,7 @@ class ExpenseService
 
             // Apply new account balance (only if the new expense is account-funded)
             if ($newAccountId && !$newCaisseId) {
-                $account = Account::find($newAccountId);
+                $account = $accounts[$newAccountId] ?? null;
                 if ($account) {
                     $amount = $this->convertToAccountCurrency($newAmount, $newCurrency, $account);
                     $account->decrement('balance', $amount);
@@ -173,7 +202,7 @@ class ExpenseService
 
             // Revert old caisse
             if ($oldCaisseId && ($oldCaisseId !== $newCaisseId || $oldAmount !== $newAmount || $oldCurrency !== $newCurrency)) {
-                $oldCaisse = Caisse::find($oldCaisseId);
+                $oldCaisse = $caisses[$oldCaisseId] ?? null;
                 if ($oldCaisse) {
                     $this->movements->revertExpenseFromCaisse($expense->user_id, $oldCaisse, $oldAmount, "Correction de dépense : {$expense->title}");
                 }
@@ -182,7 +211,12 @@ class ExpenseService
             // Apply new caisse
             if ($newCaisseId) {
                 if (!($newCaisseId === $oldCaisseId && $oldAmount === $newAmount && $oldCurrency === $newCurrency)) {
-                    $newCaisse = Caisse::findOrFail($newCaisseId);
+                    $newCaisse = $caisses[$newCaisseId] ?? null;
+
+                    if (! $newCaisse) {
+                        throw new \Illuminate\Database\Eloquent\ModelNotFoundException();
+                    }
+
                     $this->movements->spendFromCaisse($expense->user_id, $newCaisse, $newAmount, "Dépense : {$expense->title}");
                 }
             }
@@ -193,6 +227,50 @@ class ExpenseService
 
             return $expense;
         });
+    }
+
+    /**
+     * @param  array<int, string|null>  $ids
+     * @return array<string, Account>
+     */
+    protected function lockAccounts(array $ids): array
+    {
+        $ids = array_values(array_unique(array_filter(
+            $ids,
+            static fn (?string $id): bool => $id !== null && $id !== '',
+        )));
+
+        if ($ids === []) {
+            return [];
+        }
+
+        return Account::whereIn('id', $ids)
+            ->lockForUpdate()
+            ->get()
+            ->keyBy('id')
+            ->all();
+    }
+
+    /**
+     * @param  array<int, string|null>  $ids
+     * @return array<string, Caisse>
+     */
+    protected function lockCaisses(array $ids): array
+    {
+        $ids = array_values(array_unique(array_filter(
+            $ids,
+            static fn (?string $id): bool => $id !== null && $id !== '',
+        )));
+
+        if ($ids === []) {
+            return [];
+        }
+
+        return Caisse::whereIn('id', $ids)
+            ->lockForUpdate()
+            ->get()
+            ->keyBy('id')
+            ->all();
     }
 
     protected function convertToAccountCurrency(float $amount, string $fromCurrency, Account $account): float

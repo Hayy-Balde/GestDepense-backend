@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\BusinessException;
 use App\Models\ExchangeRate;
 
 class CurrencyConverter
@@ -9,7 +10,7 @@ class CurrencyConverter
     public function convert(float $amount, string $from, string $to): float
     {
         if ($from === $to) {
-            return $amount;
+            return round($amount, 2);
         }
 
         $rate = ExchangeRate::where('from_currency', $from)
@@ -18,7 +19,7 @@ class CurrencyConverter
             ->value('rate');
 
         if ($rate !== null) {
-            return $amount * (float) $rate;
+            return round($amount * (float) $rate, 2);
         }
 
         // Try the inverse rate (1 / rate)
@@ -28,10 +29,14 @@ class CurrencyConverter
             ->value('rate');
 
         if ($inverse !== null && (float) $inverse > 0) {
-            return $amount / (float) $inverse;
+            return round($amount / (float) $inverse, 2);
         }
 
-        // Fallback: assume parity when no rate is available
-        return $amount;
+        // Ne jamais supposer une parité implicite : cela produirait des
+        // montants silencieusement faux (1 EUR = 1 GNF). Mieux vaut refuser
+        // l'opération et demander un taux à l'utilisateur/administrateur.
+        throw new BusinessException(
+            "Taux de change indisponible de {$from} vers {$to}. Renseignez un taux avant d'effectuer cette opération."
+        );
     }
 }

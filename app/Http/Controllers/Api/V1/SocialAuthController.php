@@ -8,7 +8,9 @@ use App\Helpers\UserAgentParser;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\OAuthHandoffService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -29,37 +31,97 @@ class SocialAuthController extends Controller
         protected OAuthHandoffService $handoff,
     ) {}
 
-    public function redirect(string $provider)
+    public function redirect(Request $request, string $provider)
     {
         $this->guardProvider($provider);
 
-        // `stateless()` est conservé car l'API est sans cookie de session :
-        // le jeton `state` signé par Socialite reste transmis, ce qui lie le
-        // callback à la redirection d'origine. La protection CSRF du cycle
-        // OAuth repose ici sur ce state, pas sur une session.
-        return Socialite::driver($provider)->stateless()->redirect();
+        // `stateless()` est conservé car l'API est sans session. Socialite ne
+        // vérifie donc pas le `state` lui-même : on le génère, on le stocke
+        // côté serveur et on le lie au navigateur par un cookie HttpOnly.
+        // Sans ce lien, un attaquant pouvait capturer un callback valide et le
+        // faire ouvrir à la victime (login CSRF).
+        $state = Str::random(64);
+        // Le fournisseur est mémorisé avec l'état : un état émis pour Google ne
+        // peut pas être rejoué sur un autre fournisseur si la liste s'agrandit.
+        Cache::put($this->stateKey($state), $provider, 300);
+
+        $socialiteResponse = Socialite::driver($provider)
+            ->stateless()
+            ->with(['state' => $state])
+            ->redirect();
+
+        return redirect()
+            ->away($socialiteResponse->getTargetUrl())
+            ->withCookie(cookie(
+                $this->stateCookieName($provider),
+                $state,
+                5,
+                '/',
+                null,
+                $request->isSecure(),
+                true,
+                false,
+                'lax',
+            ));
     }
 
     public function callback(Request $request, string $provider)
     {
         $this->guardProvider($provider);
 
-        $socialUser = Socialite::driver($provider)->stateless()->user();
+        $state = (string) $request->query('state', '');
+        $cookieState = (string) $request->cookie($this->stateCookieName($provider), '');
+
+        if ($state === '' || $cookieState === '' || ! hash_equals($cookieState, $state)) {
+            return $this->errorRedirect('invalid_state', $provider);
+        }
+
+        $expectedProvider = Cache::pull($this->stateKey($state));
+
+        if ($expectedProvider === null || $expectedProvider !== $provider) {
+            return $this->errorRedirect('invalid_state', $provider);
+        }
+
+        try {
+            $socialUser = Socialite::driver($provider)->stateless()->user();
+        } catch (\Throwable $e) {
+            report($e);
+
+            return $this->errorRedirect('oauth_failed', $provider);
+        }
 
         $email = $socialUser->getEmail();
 
-        if ($email === null) {
-            throw ValidationException::withMessages([
-                'email' => ["Le fournisseur n'a pas transmis d'adresse email."],
-            ]);
+        if (! is_string($email) || $email === '') {
+            return $this->errorRedirect('email_missing', $provider);
         }
 
-        $user = $this->resolveUser($socialUser, $email);
+        // Google indique si l'adresse a été vérifiée. Sans ce contrôle, un
+        // fournisseur (ou un compte) pourrait présenter l'adresse d'autrui.
+        $raw = $socialUser->getRaw();
+        $emailVerified = filter_var(
+            $raw['email_verified'] ?? false,
+            FILTER_VALIDATE_BOOLEAN,
+        );
+
+        if (! $emailVerified) {
+            return $this->errorRedirect('email_unverified', $provider);
+        }
+
+        try {
+            $user = $this->resolveUser($socialUser, $email);
+        } catch (ValidationException) {
+            // Le callback est ouvert dans un navigateur : on renvoie vers le
+            // frontend avec un code d'erreur plutôt qu'une réponse JSON brute.
+            return $this->errorRedirect('account_link_required', $provider);
+        }
 
         // Ne pas purger les sessions ici : auparavant chaque connexion Google
         // déconnectait l'utilisateur de tous ses autres appareils. La révocation
         // reste une action explicite (logout, changement de mot de passe).
-        return redirect()->away($this->frontendUrl().'/auth/callback?code='.$this->handoff->issue($user));
+        return redirect()
+            ->away($this->frontendUrl().'/auth/callback?code='.$this->handoff->issue($user))
+            ->withoutCookie($this->stateCookieName($provider));
     }
 
     /**
@@ -113,6 +175,7 @@ class SocialAuthController extends Controller
                 'google_id' => $socialUser->getId(),
                 'avatar' => $socialUser->getAvatar(),
                 'password' => Hash::make(Str::password(32)),
+                'email_verified_at' => now(),
                 'currency_code' => 'EUR',
                 'timezone' => 'UTC',
                 'locale' => 'fr',
@@ -129,15 +192,57 @@ class SocialAuthController extends Controller
         // L'identifiant distant n'est enregistré que s'il est réellement
         // inoccupé : l'écraser rattacherait un compte à un fournisseur
         // arbitraire présentant la même adresse.
+        if ($user->google_id !== null && $user->google_id !== $socialUser->getId()) {
+            throw ValidationException::withMessages([
+                'email' => ['Cette adresse est déjà associée à un autre compte Google.'],
+            ]);
+        }
+
+        // Ne jamais rattacher automatiquement un compte mot de passe non
+        // vérifié à un fournisseur qui présente la même adresse : un attaquant
+        // pourrait pré-enregistrer l'adresse de la victime puis attendre qu'elle
+        // se connecte avec Google. L'association doit passer par une
+        // authentification par mot de passe (ou une vérification d'email).
+        if ($user->google_id === null && $user->email_verified_at === null) {
+            throw ValidationException::withMessages([
+                'email' => [
+                    'Un compte existe déjà avec cette adresse. Connectez-vous avec votre mot de passe pour associer Google.',
+                ],
+            ]);
+        }
+
         $patch = ['avatar' => $socialUser->getAvatar()];
 
         if ($user->google_id === null) {
             $patch['google_id'] = $socialUser->getId();
         }
 
+        // Le fournisseur vient de confirmer l'adresse : un compte déjà associé
+        // à ce fournisseur peut donc être marqué comme vérifié.
+        if ($user->email_verified_at === null) {
+            $patch['email_verified_at'] = now();
+        }
+
         $user->update($patch);
 
         return $user;
+    }
+
+    private function stateKey(string $state): string
+    {
+        return 'oauth_state:'.$state;
+    }
+
+    private function stateCookieName(string $provider): string
+    {
+        return 'oauth_state_'.$provider;
+    }
+
+    private function errorRedirect(string $code, string $provider): RedirectResponse
+    {
+        return redirect()
+            ->away($this->frontendUrl().'/auth/callback?error='.$code)
+            ->withoutCookie($this->stateCookieName($provider));
     }
 
     private function guardProvider(string $provider): void

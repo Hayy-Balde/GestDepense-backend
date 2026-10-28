@@ -95,6 +95,7 @@ class WalletService
     public function debit(MoneyTarget $target, float $amount): void
     {
         $this->assertPositiveAmount($amount);
+        $this->lock($target);
 
         $available = $target->available();
 
@@ -129,6 +130,7 @@ class WalletService
     public function forceDebit(MoneyTarget $target, float $amount): void
     {
         $this->assertPositiveAmount($amount);
+        $this->lock($target);
 
         if ($target->isCaisse()) {
             $this->caisse($target)->increment('spent_amount', $amount);
@@ -162,6 +164,7 @@ class WalletService
     public function credit(MoneyTarget $target, float $amount): void
     {
         $this->assertPositiveAmount($amount);
+        $this->lock($target);
 
         if ($target->isCaisse()) {
             throw new BusinessException(
@@ -180,6 +183,8 @@ class WalletService
      */
     public function refund(MoneyTarget $target, float $amount): void
     {
+        $this->lock($target);
+
         if ($target->isCaisse()) {
             // On ne rend jamais plus que ce qui a été consommé, sinon
             // spent_amount passerait négatif et le quotaAvailable serait faux.
@@ -244,6 +249,25 @@ class WalletService
     public function currencyOf(MoneyTarget $target): string
     {
         return $target->currencyCode;
+    }
+
+    /**
+     * Verrouille la ligne cible et rafraîchit l'entité portée par le
+     * MoneyTarget. Tous les débits/crédits passent par ici : sans verrou, deux
+     * paiements simultanés pouvaient lire le même solde et le dépasser.
+     */
+    private function lock(MoneyTarget $target): void
+    {
+        $entity = $target->entity;
+
+        $locked = $entity->newQuery()
+            ->whereKey($entity->getKey())
+            ->lockForUpdate()
+            ->first();
+
+        if ($locked) {
+            $entity->setRawAttributes($locked->getAttributes(), true);
+        }
     }
 
     private function account(MoneyTarget $target): Account

@@ -22,6 +22,8 @@ class MovementService
     public function createAndFundCaisse(int|string $userId, array $data, Account $source): Caisse
     {
         return DB::transaction(function () use ($userId, $data, $source) {
+            $this->lockEntity($source);
+
             $caisseCurrency = $data['currency_code'] ?? $source->currency_code;
 
             // `budget_amount` est saisi dans la devise de la caisse (c'est
@@ -71,6 +73,8 @@ class MovementService
     public function fundCaisse(int|string $userId, Caisse $caisse, Account $source, float $amount, ?string $label = null): Caisse
     {
         return DB::transaction(function () use ($userId, $caisse, $source, $amount, $label) {
+            $this->lockEntities($caisse, $source);
+
             if ($caisse->status !== 'active') {
                 throw new BusinessException('Cette caisse est clôturée, vous ne pouvez plus l’alimenter.');
             }
@@ -107,6 +111,8 @@ class MovementService
     public function apportToAccount(int|string $userId, Account $account, float $amount, ?string $label = null): Account
     {
         return DB::transaction(function () use ($userId, $account, $amount, $label) {
+            $this->lockEntity($account);
+
             $account->increment('balance', $amount);
 
             $this->record([
@@ -127,6 +133,8 @@ class MovementService
     public function regulate(int|string $userId, Model $entity, float $correctAmount, ?string $label = null): Model
     {
         return DB::transaction(function () use ($userId, $entity, $correctAmount, $label) {
+            $this->lockEntity($entity);
+
             $entityType = $this->entityType($entity);
             $current = $this->currentAmount($entity);
 
@@ -157,6 +165,8 @@ class MovementService
     public function transfer(int|string $userId, Model $from, Model $to, float $amount, ?string $label = null): array
     {
         return DB::transaction(function () use ($userId, $from, $to, $amount, $label) {
+            $this->lockEntities($from, $to);
+
             $this->assertEnoughBalance($from, $amount);
 
             $fromCurrency = $this->currencyOf($from);
@@ -189,6 +199,12 @@ class MovementService
     public function closeCaisse(int|string $userId, Caisse $caisse, ?Account $destAccount = null): Caisse
     {
         return DB::transaction(function () use ($userId, $caisse, $destAccount) {
+            if ($destAccount) {
+                $this->lockEntities($caisse, $destAccount);
+            } else {
+                $this->lockEntity($caisse);
+            }
+
             if ($caisse->status !== 'active') {
                 throw new BusinessException('Cette caisse est déjà clôturée.');
             }
@@ -246,6 +262,12 @@ class MovementService
     public function deleteResolve(int|string $userId, Model $entity, string $mode, ?Account $destAccount = null): void
     {
         DB::transaction(function () use ($userId, $entity, $mode, $destAccount) {
+            if ($destAccount) {
+                $this->lockEntities($entity, $destAccount);
+            } else {
+                $this->lockEntity($entity);
+            }
+
             $entityType = $this->entityType($entity);
 
             // Pour une caisse, seul le reste à dépenser est encore mobilisable ;
@@ -304,14 +326,16 @@ class MovementService
 
     public function spendFromCaisse(int|string $userId, Caisse $caisse, float $amount, ?string $label = null): void
     {
-        $remaining = (float) $caisse->budget_amount - (float) $caisse->spent_amount;
-        if ($remaining < $amount) {
-            throw new BusinessException(
-                "Quota de la caisse « {$caisse->name} » dépassé : restant {$remaining}, dépense {$amount}. Étendez la caisse ou choisissez un autre moyen."
-            );
-        }
-
         DB::transaction(function () use ($userId, $caisse, $amount, $label) {
+            $this->lockEntity($caisse);
+
+            $remaining = (float) $caisse->budget_amount - (float) $caisse->spent_amount;
+            if ($remaining < $amount) {
+                throw new BusinessException(
+                    "Quota de la caisse « {$caisse->name} » dépassé : restant {$remaining}, dépense {$amount}. Étendez la caisse ou choisissez un autre moyen."
+                );
+            }
+
             $caisse->increment('spent_amount', $amount);
 
             $this->record([
@@ -329,6 +353,8 @@ class MovementService
     public function revertExpenseFromCaisse(int|string $userId, Caisse $caisse, float $amount, ?string $label = null): void
     {
         DB::transaction(function () use ($userId, $caisse, $amount, $label) {
+            $this->lockEntity($caisse);
+
             // On ne rend jamais plus que ce qui a été consommé, sinon le quota
             // restant deviendrait supérieur au budget alloué.
             $caisse->decrement('spent_amount', min($amount, (float) $caisse->spent_amount));
@@ -355,6 +381,45 @@ class MovementService
         }
 
         return Movement::create($data);
+    }
+
+    /**
+     * Recharge l'entité depuis la base avec un verrou de ligne.
+     *
+     * Sans ce verrou, deux transferts concurrents lisaient le même solde,
+     * passaient tous les deux le contrôle de disponibilité, puis débitaient :
+     * le compte pouvait devenir négatif. Le verrou n'a d'effet que dans une
+     * transaction, ce qui est le cas de tous les appels publics de ce service.
+     */
+    protected function lockEntity(Model $entity): Model
+    {
+        /** @var Model $locked */
+        $locked = $entity->newQuery()
+            ->whereKey($entity->getKey())
+            ->lockForUpdate()
+            ->firstOrFail();
+
+        // On met à jour l'instance reçue par l'appelant : les contrôleurs
+        // renvoient souvent `$entity->fresh()` ou utilisent encore l'objet.
+        $entity->setRawAttributes($locked->getAttributes(), true);
+
+        return $entity;
+    }
+
+    /**
+     * Verrouille plusieurs entités dans un ordre stable (table puis clé) pour
+     * éviter les interblocages entre deux transferts croisés.
+     */
+    protected function lockEntities(Model ...$entities): void
+    {
+        usort($entities, static function (Model $a, Model $b): int {
+            return [$a->getTable(), (string) $a->getKey()]
+                <=> [$b->getTable(), (string) $b->getKey()];
+        });
+
+        foreach ($entities as $entity) {
+            $this->lockEntity($entity);
+        }
     }
 
     protected function assertEnoughBalance(Model $entity, float $amount): void
