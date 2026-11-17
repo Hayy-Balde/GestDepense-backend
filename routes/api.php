@@ -66,6 +66,9 @@ Route::prefix('v1/auth')->group(function () {
 
 // Protected API Routes
 Route::prefix('v1')->middleware(['auth:sanctum', 'verified'])->group(function () {
+    // Taux de conversion vers la devise du profil (totaux côté client)
+    Route::get('reporting-rates', 'App\Http\Controllers\Api\V1\ReportingRateController@index');
+
     // Accounts
     Route::get('accounts/summary', 'App\Http\Controllers\Api\V1\AccountController@summary');
     Route::apiResource('accounts', 'App\Http\Controllers\Api\V1\AccountController');
