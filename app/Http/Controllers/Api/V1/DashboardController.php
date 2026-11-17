@@ -9,12 +9,16 @@ use App\Models\Expense;
 use App\Models\Income;
 use App\Models\Saving;
 use App\Services\CashFlowService;
+use App\Services\ReportingCurrency;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
 class DashboardController extends Controller
 {
-    public function __construct(private readonly CashFlowService $cashFlow) {}
+    public function __construct(
+        private readonly CashFlowService $cashFlow,
+        private readonly ReportingCurrency $money,
+    ) {}
 
     public function index(Request $request)
     {
@@ -29,15 +33,13 @@ class DashboardController extends Controller
         // Debt movements are real cash flows, so they belong in every total here.
         $flow = $this->cashFlow->forPeriod($userId, $start, $end);
 
-        $totalExpenses = (float) Expense::where('user_id', $userId)
-            ->whereBetween('date', [$start, $end])
-            ->sum('amount') + $flow['out'];
+        $totalExpenses = $this->money->sum(Expense::where('user_id', $userId)
+            ->whereBetween('date', [$start, $end]), $userId) + $flow['out'];
 
-        $totalIncomes = (float) Income::where('user_id', $userId)
-            ->whereBetween('date', [$start, $end])
-            ->sum('amount') + $flow['in'];
+        $totalIncomes = $this->money->sum(Income::where('user_id', $userId)
+            ->whereBetween('date', [$start, $end]), $userId) + $flow['in'];
 
-        $availableBalance = (float) Account::where('user_id', $userId)->sum('balance');
+        $availableBalance = $this->money->sum(Account::where('user_id', $userId), $userId, 'balance');
 
         // L'argent immobilisé dans les caisses est mobilisable, il ne doit donc
         // pas rester invisible : on l'expose à part plutôt que de le fusionner
@@ -45,20 +47,18 @@ class DashboardController extends Controller
         $caissesAvailable = (float) Caisse::where('user_id', $userId)
             ->where('status', 'active')
             ->get()
-            ->sum(fn (Caisse $c) => (float) $c->budget_amount - (float) $c->spent_amount);
-        $totalSavings = (float) Saving::where('user_id', $userId)->sum('current_amount');
+            ->sum(fn (Caisse $c) => $this->money->convert((float) $c->budget_amount - (float) $c->spent_amount, $c->currency_code, $userId));
+        $totalSavings = $this->money->sum(Saving::where('user_id', $userId), $userId, 'current_amount');
 
         // Tendances vs mois précédent
         $prevStart = $start->copy()->subMonth();
         $prevEnd = $prevStart->copy()->endOfMonth();
         $prevFlow = $this->cashFlow->forPeriod($userId, $prevStart, $prevEnd);
 
-        $prevExpenses = (float) Expense::where('user_id', $userId)
-            ->whereBetween('date', [$prevStart, $prevEnd])
-            ->sum('amount') + $prevFlow['out'];
-        $prevIncomes = (float) Income::where('user_id', $userId)
-            ->whereBetween('date', [$prevStart, $prevEnd])
-            ->sum('amount') + $prevFlow['in'];
+        $prevExpenses = $this->money->sum(Expense::where('user_id', $userId)
+            ->whereBetween('date', [$prevStart, $prevEnd]), $userId) + $prevFlow['out'];
+        $prevIncomes = $this->money->sum(Income::where('user_id', $userId)
+            ->whereBetween('date', [$prevStart, $prevEnd]), $userId) + $prevFlow['in'];
 
         $expenseTrend = $prevExpenses > 0
             ? round((($totalExpenses - $prevExpenses) / $prevExpenses) * 100, 1)
@@ -83,18 +83,14 @@ class DashboardController extends Controller
         $todayFlow = $this->cashFlow->forPeriod($userId, $todayStart, $todayEnd);
         $weekFlow = $this->cashFlow->forPeriod($userId, $weekStart, $weekEnd);
 
-        $todayExpenses = (float) Expense::where('user_id', $userId)
-            ->whereBetween('date', [$todayStart, $todayEnd])
-            ->sum('amount') + $todayFlow['out'];
-        $todayIncomes = (float) Income::where('user_id', $userId)
-            ->whereBetween('date', [$todayStart, $todayEnd])
-            ->sum('amount') + $todayFlow['in'];
-        $weekExpenses = (float) Expense::where('user_id', $userId)
-            ->whereBetween('date', [$weekStart, $weekEnd])
-            ->sum('amount') + $weekFlow['out'];
-        $weekIncomes = (float) Income::where('user_id', $userId)
-            ->whereBetween('date', [$weekStart, $weekEnd])
-            ->sum('amount') + $weekFlow['in'];
+        $todayExpenses = $this->money->sum(Expense::where('user_id', $userId)
+            ->whereBetween('date', [$todayStart, $todayEnd]), $userId) + $todayFlow['out'];
+        $todayIncomes = $this->money->sum(Income::where('user_id', $userId)
+            ->whereBetween('date', [$todayStart, $todayEnd]), $userId) + $todayFlow['in'];
+        $weekExpenses = $this->money->sum(Expense::where('user_id', $userId)
+            ->whereBetween('date', [$weekStart, $weekEnd]), $userId) + $weekFlow['out'];
+        $weekIncomes = $this->money->sum(Income::where('user_id', $userId)
+            ->whereBetween('date', [$weekStart, $weekEnd]), $userId) + $weekFlow['in'];
 
         return response()->json([
             'total_expenses' => round($totalExpenses, 2),
@@ -115,36 +111,10 @@ class DashboardController extends Controller
             'invoice_out' => $flow['invoices']['out'],
             'subscription_out' => $flow['subscriptions']['out'],
             'caisses_available' => round($caissesAvailable, 2),
+            // Tous les montants sont exprimés dans la devise du profil.
+            'currency_code' => $this->money->of($userId),
+            // Devises sans taux : leurs montants sont exclus des totaux.
+            'missing_rates' => $this->money->missing(),
         ]);
-    }
-
-    public function monthlySummary(Request $request)
-    {
-        // Mock data for trends
-        return response()->json([
-            ['month' => 'Jan', 'expense' => 1200, 'income' => 2000],
-            ['month' => 'Feb', 'expense' => 1100, 'income' => 2000],
-            ['month' => 'Mar', 'expense' => 1500, 'income' => 2100],
-        ]);
-    }
-
-    public function trends(Request $request)
-    {
-        return response()->json(['trend' => 'stable']);
-    }
-
-    public function categoryBreakdown(Request $request)
-    {
-        $userId = $request->user()->id;
-        // $currentMonth = Carbon::now()->startOfMonth();
-        $currentMonth = Carbon::parse("$request->year-$request->month-01")->startOfMonth();
-
-        $breakdown = Expense::where('user_id', $userId)
-            ->where('date', '>=', $currentMonth)
-            ->selectRaw('category_id, sum(amount) as total')
-            ->groupBy('category_id')
-            ->get();
-
-        return response()->json($breakdown);
     }
 }

@@ -7,11 +7,42 @@ use App\Models\Account;
 use App\Models\Caisse;
 use App\Models\Movement;
 use App\Services\MovementService;
+use App\Services\ReportingCurrency;
 use Illuminate\Http\Request;
 
 class AccountController extends Controller
 {
     public function __construct(protected MovementService $movements) {}
+
+    /**
+     * Totaux des comptes convertis dans la devise du profil (les comptes
+     * peuvent être dans des devises différentes).
+     */
+    public function summary(Request $request, ReportingCurrency $money)
+    {
+        $userId = $request->user()->id;
+        $accounts = Account::where('user_id', $userId)->get(['type', 'balance', 'currency_code']);
+
+        $byType = [];
+        foreach ($accounts as $account) {
+            $type = $account->type->value;
+            $byType[$type] ??= ['count' => 0, 'balance' => 0.0];
+            $byType[$type]['count']++;
+            $byType[$type]['balance'] += $money->convert((float) $account->balance, $account->currency_code, $userId);
+        }
+
+        foreach ($byType as &$row) {
+            $row['balance'] = round($row['balance'], 2);
+        }
+
+        return response()->json([
+            'currency_code' => $money->of($userId),
+            'total_balance' => round(array_sum(array_column($byType, 'balance')), 2),
+            'total_accounts' => $accounts->count(),
+            'by_type' => $byType,
+            'missing_rates' => $money->missing(),
+        ]);
+    }
 
     public function index(Request $request)
     {

@@ -165,6 +165,18 @@ return [
     */
 
     'attributes' => [
+        'timezone' => 'fuseau horaire',
+        'locale' => 'langue',
+        'phone' => 'téléphone',
+        'reassign_to' => 'catégorie de destination',
+        'new_password' => 'nouveau mot de passe',
+        'current_password' => 'mot de passe actuel',
+        'next_billing_date' => 'prochaine échéance',
+        'billing_cycle' => 'cycle de facturation',
+        'issue_date' => 'date d’émission',
+        'counterparty' => 'tiers',
+        'deadline' => 'date limite',
+        'avatar' => 'avatar',
         'name' => 'nom',
         'title' => 'titre',
         'amount' => 'montant',

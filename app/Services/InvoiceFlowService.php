@@ -37,9 +37,9 @@ class InvoiceFlowService
 
         foreach ($this->payments($userId, $start, $end) as $payment) {
             if ($payment->invoice?->direction === 'issued') {
-                $issued += $this->effectiveAmount($payment);
+                $issued += $this->reportAmount($payment, $userId);
             } else {
-                $received += $this->effectiveAmount($payment);
+                $received += $this->reportAmount($payment, $userId);
             }
         }
 
@@ -56,7 +56,7 @@ class InvoiceFlowService
 
         foreach ($this->payments($userId, $start, $end) as $payment) {
             if (($payment->invoice?->direction ?? 'received') === $direction) {
-                $total += $this->effectiveAmount($payment);
+                $total += $this->reportAmount($payment, $userId);
             }
         }
 
@@ -79,7 +79,7 @@ class InvoiceFlowService
             }
 
             $buckets[$key] ??= ['in' => 0.0, 'out' => 0.0, 'net' => 0.0];
-            $amount = $this->effectiveAmount($payment);
+            $amount = $this->reportAmount($payment, $userId);
 
             if ($payment->invoice?->direction === 'issued') {
                 $buckets[$key]['in'] += $amount;
@@ -146,6 +146,15 @@ class InvoiceFlowService
      * Amount expressed in the target currency, i.e. the figure that actually
      * moved the account or caisse.
      */
+    private function reportAmount(InvoicePayment $payment, string $userId): float
+    {
+        return $this->inUserCurrency(
+            $this->effectiveAmount($payment),
+            $this->targetCurrency($payment->account, $payment->caisse, $payment->invoice?->currency_code),
+            $userId,
+        );
+    }
+
     private function effectiveAmount(InvoicePayment $payment): float
     {
         return $this->amountInTargetCurrency(

@@ -7,6 +7,7 @@ namespace App\Services\Wallet;
 use App\Models\Account;
 use App\Models\Caisse;
 use App\Services\CurrencyConverter;
+use App\Services\ReportingCurrency;
 
 /**
  * Traduit une ligne de règlement (dette, facture, abonnement) en « cible »
@@ -46,13 +47,21 @@ trait ResolvesTargets
         }
 
         if ($caisse instanceof Caisse) {
-            return $caisse->currency_code
-                ?? $caisse->sourceAccount?->currency_code
-                ?? $fallback
-                ?? 'EUR';
+            // La devise d'une caisse est obligatoire (voir la migration
+            // fix_data_integrity) : plus besoin de remonter au compte source.
+            return $caisse->currency_code;
         }
 
         return $fallback ?? 'EUR';
+    }
+
+    /**
+     * Montant ramené dans la devise de l'utilisateur, pour les totaux : les
+     * cibles peuvent être dans des devises différentes.
+     */
+    protected function inUserCurrency(float $amountInTarget, string $targetCurrency, string $userId): float
+    {
+        return app(ReportingCurrency::class)->convert($amountInTarget, $targetCurrency, $userId);
     }
 
     /**

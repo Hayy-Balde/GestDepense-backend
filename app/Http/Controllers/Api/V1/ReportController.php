@@ -10,6 +10,7 @@ use App\Models\Caisse;
 use App\Models\Expense;
 use App\Models\Income;
 use App\Services\CashFlowService;
+use App\Services\ReportingCurrency;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
@@ -100,15 +101,20 @@ class ReportController extends Controller
         $cashFlow = $this->cashFlow->forPeriod($userId, $start, $end);
         $cashEvents = $this->cashFlow->events($userId, $start, $end);
 
-        $totalIncomes = (float) $incomes->sum('amount') + $cashFlow['in'];
-        $totalExpenses = (float) $expenses->sum('amount') + $cashFlow['out'];
+        $money = app(ReportingCurrency::class);
+        $toUser = fn ($rows) => round((float) $rows->sum(fn (array $r) => $money->convert($r['amount'], $r['currency_code'], $userId)), 2);
+        $incomesBase = $toUser($incomes);
+        $expensesBase = $toUser($expenses);
+
+        $totalIncomes = $incomesBase + $cashFlow['in'];
+        $totalExpenses = $expensesBase + $cashFlow['out'];
 
         $totals = [
             'incomes' => round($totalIncomes, 2),
             'expenses' => round($totalExpenses, 2),
             'net' => round($totalIncomes - $totalExpenses, 2),
-            'incomes_base' => (float) $incomes->sum('amount'),
-            'expenses_base' => (float) $expenses->sum('amount'),
+            'incomes_base' => $incomesBase,
+            'expenses_base' => $expensesBase,
             'debt_in' => $cashFlow['debts']['in'],
             'debt_out' => $cashFlow['debts']['out'],
             'invoice_in' => $cashFlow['invoices']['in'],

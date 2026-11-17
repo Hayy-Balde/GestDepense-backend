@@ -318,6 +318,22 @@ class SettingsController extends Controller
         ]);
     }
 
+    /**
+     * Marque le tutoriel de configuration comme terminé (ou ignoré) : il ne
+     * sera plus proposé. Les réglages eux-mêmes passent par les endpoints
+     * habituels (préférences, comptes, catégories).
+     */
+    public function completeOnboarding(Request $request)
+    {
+        $user = $request->user();
+
+        if ($user->onboarded_at === null) {
+            $user->forceFill(['onboarded_at' => now()])->save();
+        }
+
+        return response()->json(['user' => $user->fresh()]);
+    }
+
     public function twoFactorStatus(Request $request)
     {
         $user = $request->user();

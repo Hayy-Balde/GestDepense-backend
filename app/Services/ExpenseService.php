@@ -28,6 +28,13 @@ class ExpenseService
             $caisseId = $data['caisse_id'] ?? null;
             $accountId = ! $caisseId && ! empty($data['account_id']) ? $data['account_id'] : null;
 
+            // Une dépense payée par une caisse n'est débitée que de la caisse :
+            // garder le compte présélectionné dans le formulaire la ferait
+            // apparaître, à tort, comme une dépense de ce compte.
+            if ($caisseId) {
+                $data['account_id'] = null;
+            }
+
             $accounts = $this->lockAccounts([$accountId]);
             $caisses = $this->lockCaisses([$caisseId]);
 
@@ -61,7 +68,7 @@ class ExpenseService
                     throw new ModelNotFoundException;
                 }
 
-                $this->movements->spendFromCaisse($expense->user_id, $caisse, (float) $expense->amount, "Dépense : {$expense->title}");
+                $this->movements->spendFromCaisse($expense->user_id, $caisse, $this->toCaisseCurrency((float) $expense->amount, $expense->currency_code, $caisse), "Dépense : {$expense->title}");
             }
 
             $this->applyToBudgetChange(
@@ -70,7 +77,8 @@ class ExpenseService
                 (int) $expense->date->month,
                 (int) $expense->date->year,
                 (float) $expense->amount,
-                +1
+                +1,
+                $expense->currency_code,
             );
 
             return $expense;
@@ -112,7 +120,7 @@ class ExpenseService
                     throw new ModelNotFoundException;
                 }
 
-                $this->movements->revertExpenseFromCaisse($expense->user_id, $caisse, (float) $expense->amount, "Suppression de dépense : {$expense->title}");
+                $this->movements->revertExpenseFromCaisse($expense->user_id, $caisse, $this->toCaisseCurrency((float) $expense->amount, $expense->currency_code, $caisse), "Suppression de dépense : {$expense->title}");
             }
 
             $this->applyToBudgetChange(
@@ -121,7 +129,8 @@ class ExpenseService
                 (int) $expense->date->month,
                 (int) $expense->date->year,
                 (float) $expense->amount,
-                -1
+                -1,
+                $expense->currency_code,
             );
 
             return $expense->delete();
@@ -152,6 +161,10 @@ class ExpenseService
             // prendrait un verrou `KEY SHARE` sur le nouveau compte/caisse
             // avant notre `FOR UPDATE` (risque de deadlock).
             $expense->fill($data);
+
+            if ($expense->caisse_id) {
+                $expense->account_id = null;
+            }
 
             $newAccountId = $expense->account_id;
             $newCaisseId = $expense->caisse_id;
@@ -219,7 +232,7 @@ class ExpenseService
             if ($oldCaisseId && ($oldCaisseId !== $newCaisseId || $oldAmount !== $newAmount || $oldCurrency !== $newCurrency)) {
                 $oldCaisse = $caisses[$oldCaisseId] ?? null;
                 if ($oldCaisse) {
-                    $this->movements->revertExpenseFromCaisse($expense->user_id, $oldCaisse, $oldAmount, "Correction de dépense : {$expense->title}");
+                    $this->movements->revertExpenseFromCaisse($expense->user_id, $oldCaisse, $this->toCaisseCurrency($oldAmount, $oldCurrency, $oldCaisse), "Correction de dépense : {$expense->title}");
                 }
             }
 
@@ -232,13 +245,13 @@ class ExpenseService
                         throw new ModelNotFoundException;
                     }
 
-                    $this->movements->spendFromCaisse($expense->user_id, $newCaisse, $newAmount, "Dépense : {$expense->title}");
+                    $this->movements->spendFromCaisse($expense->user_id, $newCaisse, $this->toCaisseCurrency($newAmount, $newCurrency, $newCaisse), "Dépense : {$expense->title}");
                 }
             }
 
             // Sync budget category: revert old, apply new
-            $this->applyToBudgetChange($oldUserId, $oldCategoryId, $oldMonth, $oldYear, $oldAmount, -1);
-            $this->applyToBudgetChange($expense->user_id, $newCategoryId, $newMonth, $newYear, $newAmount, +1);
+            $this->applyToBudgetChange($oldUserId, $oldCategoryId, $oldMonth, $oldYear, $oldAmount, -1, $oldCurrency);
+            $this->applyToBudgetChange($expense->user_id, $newCategoryId, $newMonth, $newYear, $newAmount, +1, $newCurrency);
 
             return $expense;
         });
@@ -295,8 +308,28 @@ class ExpenseService
         return $this->currencyConverter->convert($amount, $fromCurrency, $account->currency_code);
     }
 
-    protected function applyToBudgetChange(string $userId, string $categoryId, int $month, int $year, float $amount, int $sign): void
+    /**
+     * Montant d'une dépense exprimé dans la devise de la caisse qui la paie.
+     */
+    protected function toCaisseCurrency(float $amount, ?string $from, Caisse $caisse): float
     {
+        $to = $caisse->currency_code;
+
+        if (! $from || ! $to || $from === $to) {
+            return $amount;
+        }
+
+        return $this->currencyConverter->convert($amount, $from, $to);
+    }
+
+    /**
+     * Les budgets sont exprimés dans la devise du profil : une dépense dans
+     * une autre devise est convertie avant d'être imputée.
+     */
+    protected function applyToBudgetChange(string $userId, string $categoryId, int $month, int $year, float $amount, int $sign, ?string $currency = null): void
+    {
+        $amount = app(ReportingCurrency::class)->convert($amount, $currency, $userId);
+
         if ($amount <= 0) {
             return;
         }

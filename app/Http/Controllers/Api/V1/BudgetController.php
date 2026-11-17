@@ -8,6 +8,7 @@ use App\Models\Budget;
 use App\Models\BudgetCategory;
 use App\Models\Category;
 use App\Models\Expense;
+use App\Services\ReportingCurrency;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -45,7 +46,7 @@ class BudgetController extends Controller
             'total_budget' => 'required|numeric|min:0',
             'notes' => 'nullable|string',
             'categories' => 'required|array',
-            'categories.*.category_id' => ['required', 'uuid', $this->ownedOrSystemCategory()],
+            'categories.*.category_id' => ['required', 'uuid', $this->ownedCategory()],
             // `spent_amount` est une donnée calculée à partir des dépenses
             // réelles (voir `recalculate` plus bas) : l'accepter du client
             // permettait d'afficher un budget faux sans créer de dépense.
@@ -100,18 +101,14 @@ class BudgetController extends Controller
             : collect();
 
         // Dépenses réelles du mois, agrégées par catégorie
-        $spentRows = Expense::where('user_id', $userId)
-            ->whereYear('date', $year)
-            ->whereMonth('date', $month)
-            ->selectRaw('category_id, sum(amount) as total, count(*) as cnt')
-            ->groupBy('category_id')
-            ->get()
-            ->keyBy('category_id');
+        $spentRows = app(ReportingCurrency::class)->sumBy(
+            Expense::where('user_id', $userId)->whereYear('date', $year)->whereMonth('date', $month),
+            'category_id',
+            $userId,
+        );
 
         $categories = Category::where('type', 'expense')
-            ->where(function ($q) use ($userId) {
-                $q->where('user_id', $userId)->orWhereNull('user_id');
-            })
+            ->where('user_id', $userId)
             ->orderBy('name')
             ->get();
 
@@ -128,7 +125,6 @@ class BudgetController extends Controller
                     'name' => $cat->name,
                     'color' => $cat->color ?? '#6B7280',
                     'icon' => $cat->icon ?? 'more-horizontal',
-                    'is_system' => (bool) $cat->is_system,
                 ],
                 'allocated_amount' => $allocated,
                 'spent_amount' => $spentAmount,

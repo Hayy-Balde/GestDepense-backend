@@ -56,6 +56,11 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: $trustedProxies);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Refus métier attendus (solde insuffisant, quota de caisse…) : ils
+        // sont renvoyés en 422 à l'utilisateur et n'ont rien à faire dans les
+        // journaux d'erreurs, où ils masqueraient les vraies pannes.
+        $exceptions->dontReport(BusinessException::class);
+
         $exceptions->shouldRenderJsonWhen(function (Request $request, Throwable $e) {
             return $request->is('api/*') || $request->expectsJson();
         });

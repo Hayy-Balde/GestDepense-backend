@@ -8,6 +8,7 @@ use App\Enums\CategoryType;
 use App\Traits\HasUuid;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Category extends Model
@@ -18,7 +19,6 @@ class Category extends Model
 
     protected $casts = [
         'type' => CategoryType::class,
-        'is_system' => 'boolean',
         'sort_order' => 'integer',
     ];
 
@@ -52,16 +52,13 @@ class Category extends Model
         return $query->where('type', CategoryType::INCOME);
     }
 
-    public function scopeSystem($query)
+    public function user(): BelongsTo
     {
-        return $query->where('is_system', true);
+        return $this->belongsTo(User::class);
     }
 
     public function scopeForUser($query, ?string $userId = null)
     {
-        return $query->where(function ($q) use ($userId) {
-            $q->where('is_system', true)
-                ->orWhere('user_id', $userId ?? auth()->id());
-        });
+        return $query->where('user_id', $userId ?? auth()->id());
     }
 }

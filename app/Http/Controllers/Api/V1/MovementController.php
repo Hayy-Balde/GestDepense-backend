@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\Movement;
+use App\Services\ReportingCurrency;
 use Illuminate\Http\Request;
 
 class MovementController extends Controller
@@ -45,10 +46,10 @@ class MovementController extends Controller
 
         return response()->json([
             'total_movements' => Movement::where('user_id', $userId)->count(),
-            'by_type' => Movement::where('user_id', $userId)
-                ->selectRaw('type, COUNT(*) as count, SUM(amount) as total')
-                ->groupBy('type')
-                ->get(),
+            'by_type' => app(ReportingCurrency::class)
+                ->sumBy(Movement::where('user_id', $userId), 'type', $userId)
+                ->map(fn ($r) => ['type' => $r->key, 'count' => $r->cnt, 'total' => $r->total])
+                ->values(),
         ]);
     }
 }

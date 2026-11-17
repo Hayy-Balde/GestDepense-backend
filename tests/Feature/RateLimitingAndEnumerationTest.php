@@ -72,26 +72,21 @@ class RateLimitingAndEnumerationTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_system_categories_cannot_be_updated_or_deleted(): void
+    public function test_another_users_category_cannot_be_updated_or_deleted(): void
     {
-        $user = User::factory()->create();
+        $owner = User::factory()->create();
+        $intruder = User::factory()->create();
+        $category = Category::where('user_id', $owner->id)->firstOrFail();
 
-        $system = Category::create([
-            'user_id' => null,
-            'name' => 'Système',
-            'type' => 'expense',
-            'is_system' => true,
-        ]);
-
-        $this->actingAs($user, 'sanctum')
-            ->putJson("/api/v1/categories/{$system->id}", ['name' => 'Renommé'])
+        $this->actingAs($intruder, 'sanctum')
+            ->putJson("/api/v1/categories/{$category->id}", ['name' => 'Renommé'])
             ->assertNotFound();
 
-        $this->actingAs($user, 'sanctum')
-            ->deleteJson("/api/v1/categories/{$system->id}")
+        $this->actingAs($intruder, 'sanctum')
+            ->deleteJson("/api/v1/categories/{$category->id}")
             ->assertNotFound();
 
-        $this->assertSame('Système', $system->fresh()->name);
+        $this->assertNotSame('Renommé', $category->fresh()->name);
     }
 
     public function test_admin_can_write_global_config(): void

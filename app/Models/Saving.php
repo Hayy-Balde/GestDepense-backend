@@ -7,6 +7,7 @@ namespace App\Models;
 use App\Enums\SavingStatus;
 use App\Enums\SavingTransactionType;
 use App\Traits\BelongsToUser;
+use App\Traits\DefaultsCurrency;
 use App\Traits\HasUuid;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -16,6 +17,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Saving extends Model
 {
     use BelongsToUser, HasFactory, HasUuid;
+    use DefaultsCurrency;
+
+    protected string $currencyAccountColumn = 'account_id';
 
     protected $guarded = ['id'];
 

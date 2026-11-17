@@ -267,4 +267,82 @@ class FinancialFlowsTest extends TestCase
         $this->assertEqualsWithDelta(10, $this->balance($account), 0.001);
         $this->assertSame('2026-03-01', Subscription::find($subId)->next_billing_date->toDateString());
     }
+
+    // --- Agrégats multi-devises ---------------------------------------------
+
+    public function test_dashboard_totals_are_converted_to_the_profile_currency(): void
+    {
+        app(ExchangeRateService::class)->storeFromBase('EUR', ['USD' => 1.25]);
+        $this->user->update(['currency_code' => 'EUR']);
+        $eur = $this->account(700, 'EUR');
+        $this->account(125, 'USD');
+        $category = $this->category();
+
+        $this->postJson('/api/v1/expenses', [
+            'title' => 'Hôtel', 'amount' => 50, 'date' => now()->toDateString(), 'account_id' => $eur->id,
+            'category_id' => $category->id, 'currency_code' => 'USD',
+        ])->assertCreated();
+
+        $response = $this->getJson('/api/v1/dashboard?month='.now()->month.'&year='.now()->year)->assertOk();
+
+        // 700 EUR + 125 USD (= 100 EUR) - 50 USD (= 40 EUR) = 760 EUR.
+        $this->assertEqualsWithDelta(760, $response->json('available_balance'), 0.01);
+        $this->assertEqualsWithDelta(40, $response->json('total_expenses'), 0.01);
+        $this->assertSame('EUR', $response->json('currency_code'));
+        $this->assertSame([], $response->json('missing_rates'));
+    }
+
+    public function test_dashboard_flags_currencies_without_rate_instead_of_mixing_them(): void
+    {
+        $this->user->update(['currency_code' => 'EUR']);
+        $this->account(500, 'EUR');
+        $this->account(999, 'USD');
+
+        $response = $this->getJson('/api/v1/dashboard')->assertOk();
+
+        $this->assertEqualsWithDelta(500, $response->json('available_balance'), 0.01);
+        $this->assertSame(['USD->EUR'], $response->json('missing_rates'));
+    }
+
+    public function test_caisse_expense_is_converted_and_not_attached_to_an_account(): void
+    {
+        app(ExchangeRateService::class)->storeFromBase('EUR', ['USD' => 1.25]);
+        $account = $this->account(1000);
+        $category = $this->category();
+
+        $caisseId = $this->postJson('/api/v1/caisses', [
+            'name' => 'Voyage', 'budget_amount' => 200, 'source_account_id' => $account->id,
+        ])->assertCreated()->json('caisse.id');
+
+        $expense = $this->postJson('/api/v1/expenses', [
+            'title' => 'Taxi', 'amount' => 25, 'date' => '2026-03-01',
+            'caisse_id' => $caisseId, 'account_id' => $account->id,
+            'category_id' => $category->id, 'currency_code' => 'USD',
+        ])->assertCreated()->json('expense');
+
+        $this->assertNull($expense['account_id']);
+        // 25 USD = 20 EUR, imputés dans la devise de la caisse.
+        $this->assertEqualsWithDelta(20, (float) Caisse::find($caisseId)->spent_amount, 0.001);
+        $this->assertEqualsWithDelta(800, $this->balance($account), 0.001);
+
+        $this->deleteJson("/api/v1/expenses/{$expense['id']}")->assertSuccessful();
+        $this->assertEqualsWithDelta(0, (float) Caisse::find($caisseId)->spent_amount, 0.001);
+    }
+
+    public function test_deleting_an_account_keeps_the_expense_history(): void
+    {
+        $account = $this->account(100);
+        $other = $this->account(0);
+        $category = $this->category();
+
+        $this->postJson('/api/v1/expenses', [
+            'title' => 'Ancienne', 'amount' => 10, 'date' => '2026-03-01', 'account_id' => $account->id,
+            'category_id' => $category->id, 'currency_code' => 'EUR',
+        ])->assertCreated();
+
+        $this->deleteJson("/api/v1/accounts/{$account->id}", ['mode' => 'redirect', 'account_id' => $other->id])
+            ->assertNoContent();
+
+        $this->assertSame(1, Expense::where('title', 'Ancienne')->whereNull('account_id')->count());
+    }
 }

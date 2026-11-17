@@ -4,12 +4,10 @@ namespace Database\Seeders;
 
 use App\Models\AccountType;
 use App\Models\BillingCycle;
-use App\Models\Category;
 use App\Models\Currency;
 use App\Models\DebtType;
 use App\Models\PaymentMethod;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Str;
 
 class ConfigSeeder extends Seeder
 {
@@ -20,7 +18,6 @@ class ConfigSeeder extends Seeder
         $this->billingCycles();
         $this->debtTypes();
         $this->currencies();
-        $this->systemCategories();
     }
 
     protected function accountTypes(): void
@@ -95,69 +92,6 @@ class ConfigSeeder extends Seeder
 
         foreach ($currencies as $currency) {
             Currency::updateOrCreate(['code' => $currency['code']], $currency);
-        }
-    }
-
-    protected function systemCategories(): void
-    {
-        $expenseCategories = [
-            'alimentation' => ['name' => 'Alimentation', 'icon' => 'utensils', 'color' => '#F97316'],
-            'transport' => ['name' => 'Transport', 'icon' => 'car', 'color' => '#3B82F6'],
-            'logement' => ['name' => 'Logement', 'icon' => 'home', 'color' => '#8B5CF6'],
-            'sante' => ['name' => 'Santé', 'icon' => 'heart', 'color' => '#EF4444'],
-            'education' => ['name' => 'Éducation', 'icon' => 'graduation-cap', 'color' => '#06B6D4'],
-            'loisirs' => ['name' => 'Loisirs', 'icon' => 'gamepad-2', 'color' => '#EC4899'],
-            'shopping' => ['name' => 'Shopping', 'icon' => 'shopping-bag', 'color' => '#A855F7'],
-            'factures' => ['name' => 'Factures', 'icon' => 'receipt', 'color' => '#F59E0B'],
-            'famille' => ['name' => 'Famille', 'icon' => 'users', 'color' => '#10B981'],
-            'autre' => ['name' => 'Autre', 'icon' => 'more-horizontal', 'color' => '#6B7280'],
-        ];
-
-        foreach ($expenseCategories as $key => $category) {
-            $existing = Category::where('is_system', true)->where('slug', $key)->first();
-            if ($existing) {
-                $existing->update($category);
-
-                continue;
-            }
-            Category::create([
-                'id' => (string) Str::uuid(),
-                'name' => $category['name'],
-                'slug' => $key,
-                'type' => 'expense',
-                'icon' => $category['icon'],
-                'color' => $category['color'],
-                'is_system' => true,
-                'sort_order' => array_search($key, array_keys($expenseCategories)),
-            ]);
-        }
-
-        $incomeCategories = [
-            'salaire' => ['name' => 'Salaire', 'icon' => 'briefcase', 'color' => '#16A34A'],
-            'business' => ['name' => 'Business', 'icon' => 'building-2', 'color' => '#4F46E5'],
-            'freelance' => ['name' => 'Freelance', 'icon' => 'laptop', 'color' => '#0EA5E9'],
-            'investissement' => ['name' => 'Investissement', 'icon' => 'trending-up', 'color' => '#8B5CF6'],
-            'cadeau' => ['name' => 'Cadeau', 'icon' => 'gift', 'color' => '#EC4899'],
-            'autre' => ['name' => 'Autre', 'icon' => 'more-horizontal', 'color' => '#6B7280'],
-        ];
-
-        foreach ($incomeCategories as $key => $category) {
-            $existing = Category::where('is_system', true)->where('slug', $key)->first();
-            if ($existing) {
-                $existing->update($category);
-
-                continue;
-            }
-            Category::create([
-                'id' => (string) Str::uuid(),
-                'name' => $category['name'],
-                'slug' => $key,
-                'type' => 'income',
-                'icon' => $category['icon'],
-                'color' => $category['color'],
-                'is_system' => true,
-                'sort_order' => array_search($key, array_keys($incomeCategories)),
-            ]);
         }
     }
 }

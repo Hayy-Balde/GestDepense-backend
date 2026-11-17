@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\Category;
 use App\Models\Expense;
+use App\Services\ReportingCurrency;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
@@ -19,23 +21,23 @@ class ExpenseStatsController extends Controller
             ->whereYear('date', $year)
             ->whereMonth('date', $month);
 
-        $total = (float) (clone $query)->sum('amount');
+        $money = app(ReportingCurrency::class);
+        $total = $money->sum($query, $userId);
         $count = (clone $query)->count();
 
-        $byCategory = (clone $query)
-            ->join('categories', 'categories.id', '=', 'expenses.category_id')
-            ->selectRaw('categories.id, categories.name, categories.icon, categories.color, sum(expenses.amount) as amount, count(*) as cnt')
-            ->groupBy('categories.id', 'categories.name', 'categories.icon', 'categories.color')
-            ->get()
-            ->map(function ($row) use ($total) {
+        $categories = Category::where('user_id', $userId)->get()->keyBy('id');
+        $byCategory = $money->sumBy(clone $query, 'expenses.category_id', $userId, 'expenses.amount', 'expenses.currency_code')
+            ->map(function ($row) use ($total, $categories) {
+                $cat = $categories->get($row->key);
+
                 return [
-                    'category_id' => $row->id,
-                    'category' => $row->name,
-                    'icon' => $row->icon,
-                    'color' => $row->color,
-                    'amount' => (float) $row->amount,
-                    'count' => (int) $row->cnt,
-                    'percentage' => $total > 0 ? round(((float) $row->amount / $total) * 100, 1) : 0,
+                    'category_id' => $row->key,
+                    'category' => $cat->name ?? 'Autre',
+                    'icon' => $cat->icon ?? null,
+                    'color' => $cat->color ?? null,
+                    'amount' => $row->total,
+                    'count' => $row->cnt,
+                    'percentage' => $total > 0 ? round(($row->total / $total) * 100, 1) : 0,
                 ];
             })
             ->values();
@@ -52,10 +54,9 @@ class ExpenseStatsController extends Controller
 
         // Mois précédent pour la comparaison
         $lastMonth = Carbon::createFromDate($year, $month, 1)->subMonth();
-        $lastMonthTotal = (float) Expense::where('user_id', $userId)
+        $lastMonthTotal = $money->sum(Expense::where('user_id', $userId)
             ->whereYear('date', $lastMonth->year)
-            ->whereMonth('date', $lastMonth->month)
-            ->sum('amount');
+            ->whereMonth('date', $lastMonth->month), $userId);
         $lastMonthCount = (int) Expense::where('user_id', $userId)
             ->whereYear('date', $lastMonth->year)
             ->whereMonth('date', $lastMonth->month)

@@ -52,6 +52,9 @@ Route::prefix('v1/auth')->group(function () {
             // Avatar
             Route::post('avatar', [SettingsController::class, 'updateAvatar']);
 
+            // Tutoriel de première connexion (terminé ou ignoré)
+            Route::post('onboarding/complete', [SettingsController::class, 'completeOnboarding']);
+
             // 2FA
             Route::get('2fa', [SettingsController::class, 'twoFactorStatus']);
             Route::post('2fa/enable', [SettingsController::class, 'enable2fa'])->middleware('throttle:sensitive');
@@ -64,6 +67,7 @@ Route::prefix('v1/auth')->group(function () {
 // Protected API Routes
 Route::prefix('v1')->middleware(['auth:sanctum', 'verified'])->group(function () {
     // Accounts
+    Route::get('accounts/summary', 'App\Http\Controllers\Api\V1\AccountController@summary');
     Route::apiResource('accounts', 'App\Http\Controllers\Api\V1\AccountController');
 
     // Expenses
@@ -79,6 +83,7 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'verified'])->group(function ()
     Route::post('quick-entries', 'App\Http\Controllers\Api\V1\QuickEntryController@store');
 
     // Categories
+    Route::post('categories/restore-defaults', 'App\Http\Controllers\Api\V1\CategoryController@restoreDefaults');
     Route::apiResource('categories', 'App\Http\Controllers\Api\V1\CategoryController')->only(['index', 'store', 'update', 'destroy']);
 
     // App Config / Config tables
@@ -134,8 +139,6 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'verified'])->group(function ()
     // Dashboard
     Route::prefix('dashboard')->group(function () {
         Route::get('/', 'App\Http\Controllers\Api\V1\DashboardController@index');
-        Route::get('monthly-summary', 'App\Http\Controllers\Api\V1\DashboardController@monthlySummary');
-        Route::get('trends', 'App\Http\Controllers\Api\V1\DashboardController@trends');
     });
 
     // Analytics

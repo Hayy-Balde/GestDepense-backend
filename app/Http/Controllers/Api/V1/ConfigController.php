@@ -23,8 +23,8 @@ class ConfigController extends Controller
             'billing_cycles' => BillingCycle::orderBy('sort_order')->get(),
             'debt_types' => DebtType::orderBy('sort_order')->get(),
             'currencies' => Currency::orderBy('code')->get(),
-            'categories' => Category::where('is_system', true)
-                ->orWhere('user_id', auth()->id())
+            'categories' => Category::where('user_id', auth()->id())
+                ->orderBy('type')
                 ->orderBy('sort_order')
                 ->get(),
         ]);

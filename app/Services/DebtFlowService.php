@@ -41,10 +41,11 @@ class DebtFlowService
         $borrowed = 0.0;
 
         foreach ($this->creations($userId, $start, $end) as $debt) {
+            $amount = $this->reportCreation($debt, $userId);
             if ($debt->type === 'borrowed') {
-                $borrowed += $this->creationAmount($debt);
+                $borrowed += $amount;
             } else {
-                $lent += $this->creationAmount($debt);
+                $lent += $amount;
             }
         }
 
@@ -69,7 +70,7 @@ class DebtFlowService
 
         foreach ($this->payments($userId, $start, $end) as $payment) {
             $key = $payment->debt?->type === 'borrowed' ? 'borrowed' : 'lent';
-            $totals[$key] += $this->paymentAmount($payment);
+            $totals[$key] += $this->reportPayment($payment, $userId);
         }
 
         return [
@@ -111,7 +112,7 @@ class DebtFlowService
         foreach ($this->creations($userId, $start, $end) as $debt) {
             $push(
                 $debt->created_at->format($format),
-                $this->creationAmount($debt),
+                $this->reportCreation($debt, $userId),
                 $debt->type === 'borrowed',
             );
         }
@@ -119,7 +120,7 @@ class DebtFlowService
         foreach ($this->payments($userId, $start, $end) as $payment) {
             $push(
                 $payment->date->format($format),
-                $this->paymentAmount($payment),
+                $this->reportPayment($payment, $userId),
                 $payment->debt?->type !== 'borrowed',
             );
         }
@@ -200,6 +201,24 @@ class DebtFlowService
             ->whereBetween('date', [$start, $end])
             ->orderBy('date')
             ->get();
+    }
+
+    private function reportCreation(Debt $debt, string $userId): float
+    {
+        return $this->inUserCurrency(
+            $this->creationAmount($debt),
+            $this->targetCurrency($debt->account, $debt->caisse, $debt->currency_code),
+            $userId,
+        );
+    }
+
+    private function reportPayment(DebtPayment $payment, string $userId): float
+    {
+        return $this->inUserCurrency(
+            $this->paymentAmount($payment),
+            $this->targetCurrency($payment->account, $payment->caisse, $payment->debt?->currency_code),
+            $userId,
+        );
     }
 
     private function creationAmount(Debt $debt): float

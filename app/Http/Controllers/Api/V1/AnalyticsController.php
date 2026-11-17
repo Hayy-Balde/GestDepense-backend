@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Expense;
 use App\Models\Income;
 use App\Services\CashFlowService;
+use App\Services\ReportingCurrency;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
@@ -93,26 +94,15 @@ class AnalyticsController extends Controller
         $month = (int) $request->query('month', Carbon::now()->month);
         $year = (int) $request->query('year', Carbon::now()->year);
 
-        if ($type === 'income') {
-            $rows = Income::where('user_id', $userId)
-                ->whereYear('date', $year)
-                ->whereMonth('date', $month)
-                ->selectRaw('category_id, sum(amount) as total, count(*) as cnt')
-                ->groupBy('category_id')
-                ->get();
-        } else {
-            $rows = Expense::where('user_id', $userId)
-                ->whereYear('date', $year)
-                ->whereMonth('date', $month)
-                ->selectRaw('category_id, sum(amount) as total, count(*) as cnt')
-                ->groupBy('category_id')
-                ->get();
-        }
+        $model = $type === 'income' ? Income::class : Expense::class;
+        $rows = app(ReportingCurrency::class)->sumBy(
+            $model::where('user_id', $userId)->whereYear('date', $year)->whereMonth('date', $month),
+            'category_id',
+            $userId,
+        )->map(fn ($r) => (object) ['category_id' => $r->key, 'total' => $r->total, 'cnt' => $r->cnt])->values();
 
         $grandTotal = (float) $rows->sum('total');
-        $categories = Category::where(function ($q) use ($userId) {
-            $q->where('user_id', $userId)->orWhereNull('user_id');
-        })->get()->keyBy('id');
+        $categories = Category::where('user_id', $userId)->get()->keyBy('id');
 
         $breakdown = $rows->map(function ($row) use ($grandTotal, $categories) {
             $cat = $categories->get($row->category_id);
@@ -141,12 +131,11 @@ class AnalyticsController extends Controller
 
             $flow = $this->cashFlow->forPeriod($userId, $m, $m->copy()->endOfMonth());
 
-            $incomes = (float) Income::where('user_id', $userId)
-                ->whereYear('date', $m->year)->whereMonth('date', $m->month)
-                ->sum('amount') + $flow['in'];
-            $expenses = (float) Expense::where('user_id', $userId)
-                ->whereYear('date', $m->year)->whereMonth('date', $m->month)
-                ->sum('amount') + $flow['out'];
+            $money = app(ReportingCurrency::class);
+            $incomes = $money->sum(Income::where('user_id', $userId)
+                ->whereYear('date', $m->year)->whereMonth('date', $m->month), $userId) + $flow['in'];
+            $expenses = $money->sum(Expense::where('user_id', $userId)
+                ->whereYear('date', $m->year)->whereMonth('date', $m->month), $userId) + $flow['out'];
 
             $summary[] = [
                 'month' => (int) $m->month,

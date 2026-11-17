@@ -60,7 +60,7 @@ trait DefinesEntryRules
             'title' => $required.'|string|max:255',
             'date' => $required.'|date',
             'currency_code' => $requireCurrency ? $required.'|string|size:3' : 'sometimes|string|size:3',
-            'category_id' => [$required, 'uuid', $this->ownedOrSystemCategory()],
+            'category_id' => [$required, 'uuid', $this->ownedCategory()],
             // Une dépense sort soit d'un compte, soit d'une caisse.
             'account_id' => [
                 $isUpdate ? 'sometimes' : 'required_without:caisse_id',
@@ -89,7 +89,7 @@ trait DefinesEntryRules
             'amount' => $required.'|numeric|min:0.01',
             'title' => $required.'|string|max:255',
             'account_id' => $required.'|uuid|'.$this->owned('accounts'),
-            'category_id' => [$required, 'uuid', $this->ownedOrSystemCategory()],
+            'category_id' => [$required, 'uuid', $this->ownedCategory()],
             'date' => $required.'|date',
             'currency_code' => $requireCurrency ? $required.'|string|size:3' : 'sometimes|string|size:3',
             'payment_method' => ['sometimes', 'nullable', 'string', Rule::in([

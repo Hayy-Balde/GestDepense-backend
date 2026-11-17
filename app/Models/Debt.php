@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Traits\BelongsToUser;
+use App\Traits\DefaultsCurrency;
 use App\Traits\HasUuid;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -13,6 +14,9 @@ use Illuminate\Support\Carbon;
 class Debt extends Model
 {
     use BelongsToUser, HasFactory, HasUuid;
+    use DefaultsCurrency;
+
+    protected string $currencyAccountColumn = 'account_id';
 
     protected $guarded = ['id'];
 

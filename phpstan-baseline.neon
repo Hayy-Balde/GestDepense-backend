@@ -13,18 +13,6 @@ parameters:
 			path: app/Helpers/UserAgentParser.php
 
 		-
-			message: '#^Access to an undefined property App\\Models\\Expense\|App\\Models\\Income\:\:\$cnt\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/V1/AnalyticsController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\Expense\|App\\Models\\Income\:\:\$total\.$#'
-			identifier: property.notFound
-			count: 2
-			path: app/Http/Controllers/Api/V1/AnalyticsController.php
-
-		-
 			message: '#^Using nullsafe property access "\?\-\>color" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
 			identifier: nullsafe.neverNull
 			count: 1
@@ -107,60 +95,6 @@ parameters:
 			identifier: nullsafe.neverNull
 			count: 1
 			path: app/Http/Controllers/Api/V1/ExpenseController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\Expense\:\:\$cnt\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/V1/ExpenseStatsController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\Expense\:\:\$color\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/V1/ExpenseStatsController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\Expense\:\:\$icon\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/V1/ExpenseStatsController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\Expense\:\:\$name\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/V1/ExpenseStatsController.php
-
-		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\Expense\>\:\:map\(\) contains unresolvable type\.$#'
-			identifier: argument.unresolvableType
-			count: 1
-			path: app/Http/Controllers/Api/V1/ExpenseStatsController.php
-
-		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,array\<string, mixed\>\>\:\:sortByDesc\(\) contains unresolvable type\.$#'
-			identifier: argument.unresolvableType
-			count: 2
-			path: app/Http/Controllers/Api/V1/ExpenseStatsController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\Income\:\:\$icon\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/V1/IncomeStatsController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\Income\:\:\$name\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/V1/IncomeStatsController.php
-
-		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\Income\>\:\:map\(\) contains unresolvable type\.$#'
-			identifier: argument.unresolvableType
-			count: 1
-			path: app/Http/Controllers/Api/V1/IncomeStatsController.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\InvoicePayment\:\:\$caisse_id\.$#'
@@ -337,50 +271,8 @@ parameters:
 			path: app/Services/BudgetService.php
 
 		-
-			message: '#^Access to an undefined property App\\Models\\DebtPayment\:\:\$account\.$#'
-			identifier: property.notFound
-			count: 3
-			path: app/Services/DebtFlowService.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\DebtPayment\:\:\$caisse\.$#'
-			identifier: property.notFound
-			count: 3
-			path: app/Services/DebtFlowService.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\DebtPayment\:\:\$debt\.$#'
-			identifier: property.notFound
-			count: 4
-			path: app/Services/DebtFlowService.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$currency_code\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Services/DebtFlowService.php
-
-		-
 			message: '#^Offset ''date'' on array\{date\: non\-falsy\-string, title\: non\-falsy\-string, amount\: float, currency_code\: string, account\: string\|null, category\: ''Emprunt''\|''Prêt''\|''Remboursement reçu''\|''Remboursement versé'', source\: string\|null, status\: ''entrée''\|''sortie'', \.\.\.\} on left side of \?\? always exists and is not nullable\.$#'
 			identifier: nullCoalesce.offset
-			count: 2
-			path: app/Services/DebtFlowService.php
-
-		-
-			message: '#^Relation ''account'' is not found in App\\Models\\DebtPayment model\.$#'
-			identifier: larastan.relationExistence
-			count: 1
-			path: app/Services/DebtFlowService.php
-
-		-
-			message: '#^Relation ''caisse'' is not found in App\\Models\\DebtPayment model\.$#'
-			identifier: larastan.relationExistence
-			count: 1
-			path: app/Services/DebtFlowService.php
-
-		-
-			message: '#^Relation ''debt'' is not found in App\\Models\\DebtPayment model\.$#'
-			identifier: larastan.relationExistence
 			count: 2
 			path: app/Services/DebtFlowService.php
 
@@ -481,38 +373,14 @@ parameters:
 			path: app/Services/Wallet/MoneyTarget.php
 
 		-
-			message: '#^Using nullsafe property access "\?\-\>currency_code" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
-			identifier: nullsafe.neverNull
-			count: 1
-			path: app/Services/Wallet/ResolvesTargets.php
-
-		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$user_id\.$#'
 			identifier: property.notFound
 			count: 1
 			path: app/Services/Wallet/WalletService.php
 
 		-
-			message: '#^Access to an undefined property App\\Models\\DebtPayment\:\:\$debt\.$#'
-			identifier: property.notFound
-			count: 1
-			path: database/migrations/2026_09_29_120000_backfill_debt_movements.php
-
-		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$currency_code\.$#'
 			identifier: property.notFound
-			count: 1
-			path: database/migrations/2026_09_29_120000_backfill_debt_movements.php
-
-		-
-			message: '#^Relation ''account'' is not found in App\\Models\\DebtPayment model\.$#'
-			identifier: larastan.relationExistence
-			count: 1
-			path: database/migrations/2026_09_29_120000_backfill_debt_movements.php
-
-		-
-			message: '#^Relation ''debt'' is not found in App\\Models\\DebtPayment model\.$#'
-			identifier: larastan.relationExistence
 			count: 1
 			path: database/migrations/2026_09_29_120000_backfill_debt_movements.php
 

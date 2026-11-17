@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\Category;
 use App\Models\Income;
+use App\Services\ReportingCurrency;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
@@ -19,31 +21,30 @@ class IncomeStatsController extends Controller
             ->whereYear('date', $year)
             ->whereMonth('date', $month);
 
-        $total = (float) (clone $query)->sum('amount');
+        $money = app(ReportingCurrency::class);
+        $total = $money->sum($query, $userId);
         $count = (clone $query)->count();
 
-        $byCategory = (clone $query)
-            ->join('categories', 'categories.id', '=', 'incomes.category_id')
-            ->selectRaw('categories.id, categories.name, categories.icon, sum(incomes.amount) as amount')
-            ->groupBy('categories.id', 'categories.name', 'categories.icon')
-            ->get()
-            ->map(function ($row) use ($total) {
+        $categories = Category::where('user_id', $userId)->get()->keyBy('id');
+        $byCategory = $money->sumBy(clone $query, 'incomes.category_id', $userId, 'incomes.amount', 'incomes.currency_code')
+            ->map(function ($row) use ($total, $categories) {
+                $cat = $categories->get($row->key);
+
                 return [
-                    'category_id' => $row->id,
-                    'category' => $row->name,
-                    'icon' => $row->icon,
-                    'amount' => (float) $row->amount,
-                    'percentage' => $total > 0 ? round(((float) $row->amount / $total) * 100, 1) : 0,
+                    'category_id' => $row->key,
+                    'category' => $cat->name ?? 'Autre',
+                    'icon' => $cat->icon ?? null,
+                    'amount' => $row->total,
+                    'percentage' => $total > 0 ? round(($row->total / $total) * 100, 1) : 0,
                 ];
             })
             ->values();
 
         // Last month for comparison
         $lastMonth = Carbon::createFromDate($year, $month, 1)->subMonth();
-        $lastMonthTotal = (float) Income::where('user_id', $userId)
+        $lastMonthTotal = $money->sum(Income::where('user_id', $userId)
             ->whereYear('date', $lastMonth->year)
-            ->whereMonth('date', $lastMonth->month)
-            ->sum('amount');
+            ->whereMonth('date', $lastMonth->month), $userId);
 
         $vsLastMonth = $lastMonthTotal > 0
             ? round(((($total - $lastMonthTotal) / $lastMonthTotal) * 100), 1)

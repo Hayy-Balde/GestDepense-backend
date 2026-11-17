@@ -43,15 +43,11 @@ trait ValidatesTargets
 
     /**
      * Une catégorie est acceptée si elle appartient à l'utilisateur ou si c'est
-     * une catégorie système (partagée, non modifiable — voir CategoryController).
+     * La catégorie doit appartenir à l'utilisateur (chaque compte a les siennes).
      */
-    protected function ownedOrSystemCategory(): Exists
+    protected function ownedCategory(): Exists
     {
-        $userId = $this->userId();
-
-        return (new Exists('categories', 'id'))->where(function ($query) use ($userId) {
-            $query->where('user_id', $userId)->orWhere('is_system', true);
-        });
+        return (new Exists('categories', 'id'))->where('user_id', $this->userId());
     }
 
     /**

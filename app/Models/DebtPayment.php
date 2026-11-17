@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class DebtPayment extends Model
 {
@@ -19,17 +20,20 @@ class DebtPayment extends Model
         'date' => 'date',
     ];
 
-    public function debt()
+    /** @return BelongsTo<Debt, $this> */
+    public function debt(): BelongsTo
     {
         return $this->belongsTo(Debt::class);
     }
 
-    public function account()
+    /** @return BelongsTo<Account, $this> */
+    public function account(): BelongsTo
     {
         return $this->belongsTo(Account::class);
     }
 
-    public function caisse()
+    /** @return BelongsTo<Caisse, $this> */
+    public function caisse(): BelongsTo
     {
         return $this->belongsTo(Caisse::class);
     }

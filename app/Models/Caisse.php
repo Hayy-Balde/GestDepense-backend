@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Traits\BelongsToUser;
+use App\Traits\DefaultsCurrency;
 use App\Traits\HasUuid;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -14,6 +15,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Caisse extends Model
 {
     use BelongsToUser, HasFactory, HasUuid;
+    use DefaultsCurrency;
+
+    protected string $currencyAccountColumn = 'source_account_id';
 
     protected $guarded = ['id'];
 

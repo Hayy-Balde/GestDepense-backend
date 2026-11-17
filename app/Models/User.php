@@ -4,12 +4,14 @@ namespace App\Models;
 
 use App\Notifications\ResetPasswordNotification;
 use App\Notifications\VerifyEmailNotification;
+use App\Support\DefaultCategories;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
@@ -24,6 +26,32 @@ class User extends Authenticatable implements MustVerifyEmail
 
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, HasUuids, Notifiable;
+
+    /**
+     * Chaque compte reçoit ses propres catégories à la création, quel que
+     * soit le chemin (inscription, Google, seed) : l'utilisateur peut ensuite
+     * les modifier ou les supprimer librement.
+     */
+    protected static function booted(): void
+    {
+        static::created(function (User $user): void {
+            DefaultCategories::provisionFor($user);
+        });
+    }
+
+    public function categories(): HasMany
+    {
+        return $this->hasMany(Category::class);
+    }
+
+    /**
+     * Le tutoriel de configuration est proposé tant qu'il n'a été ni terminé
+     * ni ignoré.
+     */
+    public function needsOnboarding(): bool
+    {
+        return $this->onboarded_at === null;
+    }
 
     public function sendPasswordResetNotification($token): void
     {
@@ -65,6 +93,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'two_factor_secret' => 'encrypted',
             'two_factor_recovery_codes' => 'encrypted',
             'two_factor_confirmed_at' => 'datetime',
+            'onboarded_at' => 'datetime',
         ];
     }
 }

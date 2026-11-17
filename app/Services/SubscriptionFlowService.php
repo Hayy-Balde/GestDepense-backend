@@ -23,10 +23,12 @@ class SubscriptionFlowService
      */
     public function forPeriod(string $userId, Carbon $start, Carbon $end): array
     {
-        $out = (float) Movement::where('user_id', $userId)
-            ->where('related_type', 'subscription')
-            ->whereBetween('date', [$start, $end])
-            ->sum('amount');
+        $out = app(ReportingCurrency::class)->sum(
+            Movement::where('user_id', $userId)
+                ->where('related_type', 'subscription')
+                ->whereBetween('date', [$start, $end]),
+            $userId,
+        );
 
         return ['in' => 0.0, 'out' => round($out, 2), 'net' => round(-$out, 2)];
     }
@@ -39,7 +41,9 @@ class SubscriptionFlowService
         $payments = Movement::where('user_id', $userId)
             ->where('related_type', 'subscription')
             ->whereBetween('date', [$start, $end])
-            ->get(['date', 'amount']);
+            ->get(['date', 'amount', 'currency_code']);
+
+        $money = app(ReportingCurrency::class);
 
         $buckets = [];
 
@@ -50,7 +54,7 @@ class SubscriptionFlowService
             }
 
             $buckets[$key] ??= ['in' => 0.0, 'out' => 0.0, 'net' => 0.0];
-            $buckets[$key]['out'] += (float) $payment->amount;
+            $buckets[$key]['out'] += $money->convert((float) $payment->amount, $payment->currency_code, $userId);
             $buckets[$key]['net'] = round($buckets[$key]['in'] - $buckets[$key]['out'], 2);
         }
 

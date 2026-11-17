@@ -59,11 +59,13 @@ class BudgetService
             return false;
         }
 
-        $currentSpent = Expense::where('user_id', $userId)
-            ->where('category_id', $categoryId)
-            ->whereMonth('date', $month)
-            ->whereYear('date', $year)
-            ->sum('amount');
+        $currentSpent = app(ReportingCurrency::class)->sum(
+            Expense::where('user_id', $userId)
+                ->where('category_id', $categoryId)
+                ->whereMonth('date', $month)
+                ->whereYear('date', $year),
+            $userId,
+        );
 
         return ($currentSpent + $expenseAmount) > $budgetCategory->allocated_amount;
     }
