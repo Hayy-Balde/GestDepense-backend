@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
 use App\Services\AuditService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -41,9 +40,9 @@ class SettingsController extends Controller
     public function updatePreferences(Request $request)
     {
         $request->validate([
-            'currency_code' => 'sometimes|string|size:3',
-            'timezone' => 'sometimes|string|max:50',
-            'locale' => 'sometimes|string|size:2',
+            'currency_code' => 'sometimes|string|size:3|exists:currencies,code',
+            'timezone' => 'sometimes|string|max:50|timezone:all',
+            'locale' => 'sometimes|string|alpha|size:2',
             'preferences' => 'sometimes|array',
             'preferences.theme' => 'sometimes|in:light,dark,system',
             'preferences.compact_mode' => 'sometimes|boolean',
@@ -295,12 +294,23 @@ class SettingsController extends Controller
 
         $user = $request->user();
 
-        if ($user->avatar && ! str_starts_with($user->avatar, 'http')) {
-            Storage::disk('public')->delete($user->avatar);
+        // Disque configurable (`AVATAR_DISK`) : `public` en local, `s3` en
+        // production pour ne pas dépendre du disque du serveur.
+        $disk = Storage::disk(config('filesystems.avatar_disk'));
+
+        // L'avatar est stocké sous forme d'URL publique. On n'efface que les
+        // fichiers servis par notre disque : un avatar Google (URL externe)
+        // n'est jamais touché.
+        if ($user->avatar) {
+            $base = rtrim($disk->url(''), '/').'/';
+
+            if (str_starts_with($user->avatar, $base)) {
+                $disk->delete(substr($user->avatar, strlen($base)));
+            }
         }
 
-        $path = $request->file('avatar')->store('avatars', 'public');
-        $user->update(['avatar' => Storage::disk('public')->url($path)]);
+        $path = $request->file('avatar')->store('avatars', config('filesystems.avatar_disk'));
+        $user->update(['avatar' => $disk->url($path)]);
 
         return response()->json([
             'message' => 'Avatar mis à jour.',

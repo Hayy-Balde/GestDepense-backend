@@ -23,3 +23,4 @@ Thumbs.db
 # `composer.lock` est volontairement suivi : sans lui, les versions
 # installées ne sont pas reproductibles et les correctifs de sécurité
 # ne peuvent pas être vérifiés de façon fiable.
+.phpunit.result.cache

@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Concerns\HasUuids;
 
 class Attachment extends Model
 {
@@ -12,5 +12,8 @@ class Attachment extends Model
 
     protected $guarded = [];
 
-    public function attachable() { return $this->morphTo(); }
+    public function attachable()
+    {
+        return $this->morphTo();
+    }
 }

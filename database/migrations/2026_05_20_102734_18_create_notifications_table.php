@@ -8,20 +8,20 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create("notifications", function (Blueprint $table) {
-            $table->uuid("id")->primary();
-            $table->foreignUuid("user_id")->constrained("users")->cascadeOnDelete();
-            $table->string("type");
-            $table->string("title");
-            $table->text("body");
-            $table->json("data")->nullable();
-            $table->timestamp("read_at")->nullable();
+        Schema::create('notifications', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->foreignUuid('user_id')->constrained('users')->cascadeOnDelete();
+            $table->string('type');
+            $table->string('title');
+            $table->text('body');
+            $table->json('data')->nullable();
+            $table->timestamp('read_at')->nullable();
             $table->timestamps();
         });
     }
 
     public function down(): void
     {
-        Schema::dropIfExists("notifications");
+        Schema::dropIfExists('notifications');
     }
 };

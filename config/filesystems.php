@@ -28,6 +28,13 @@ return [
     |
     */
 
+    /*
+    | Disque des avatars : `public` en local, `s3` en production (nécessite
+    | les variables AWS_* ci-dessous).
+    */
+
+    'avatar_disk' => env('AVATAR_DISK', 'public'),
+
     'disks' => [
 
         'local' => [

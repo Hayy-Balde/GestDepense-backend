@@ -8,17 +8,17 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create("debt_types", function (Blueprint $table) {
-            $table->string("value")->primary();
-            $table->string("label");
-            $table->integer("sort_order")->default(0);
-            $table->boolean("is_active")->default(true);
+        Schema::create('debt_types', function (Blueprint $table) {
+            $table->string('value')->primary();
+            $table->string('label');
+            $table->integer('sort_order')->default(0);
+            $table->boolean('is_active')->default(true);
             $table->timestamps();
         });
     }
 
     public function down(): void
     {
-        Schema::dropIfExists("debt_types");
+        Schema::dropIfExists('debt_types');
     }
 };

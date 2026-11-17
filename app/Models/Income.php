@@ -4,21 +4,23 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-use App\Traits\HasUuid;
 use App\Traits\BelongsToUser;
 use App\Traits\Filterable;
+use App\Traits\HasUuid;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Income extends Model
 {
-    use HasFactory, HasUuid, BelongsToUser, Filterable;
+    use BelongsToUser, Filterable, HasFactory, HasUuid;
 
     protected $guarded = ['id'];
 
     protected array $searchable = ['title', 'description'];
+
     protected array $filterable = ['is_recurring'];
+
     protected string $defaultSort = 'date';
 
     protected $casts = [

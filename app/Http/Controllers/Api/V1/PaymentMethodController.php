@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Models\PaymentMethod;
+
 class PaymentMethodController extends ConfigCrudController
 {
     protected function model(): string
     {
-        return \App\Models\PaymentMethod::class;
+        return PaymentMethod::class;
     }
 
     protected function validationRules(bool $isUpdate): array

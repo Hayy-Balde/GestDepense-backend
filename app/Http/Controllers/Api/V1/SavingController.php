@@ -17,6 +17,7 @@ class SavingController extends Controller
         $savings = Saving::where('user_id', $request->user()->id)
             ->with('account:id,name,currency_code')
             ->get();
+
         return response()->json($savings);
     }
 
@@ -35,6 +36,7 @@ class SavingController extends Controller
         $validated['current_amount'] = 0;
 
         $saving = Saving::create($validated);
+
         return response()->json($saving->load('account:id,name,currency_code'), 201);
     }
 
@@ -52,6 +54,7 @@ class SavingController extends Controller
         ]);
 
         $saving->update($validated);
+
         return response()->json($saving->load('account:id,name,currency_code'));
     }
 
@@ -59,6 +62,7 @@ class SavingController extends Controller
     {
         $saving = Saving::where('user_id', $request->user()->id)->findOrFail($id);
         $saving->delete();
+
         return response()->json(null, 204);
     }
 
@@ -71,7 +75,13 @@ class SavingController extends Controller
         ]);
 
         return DB::transaction(function () use ($request, $id, $validated) {
-            $saving = Saving::where('user_id', $request->user()->id)->with('account')->findOrFail($id);
+            $userId = $request->user()->id;
+
+            // L'objectif et le compte sont verrouillés avant la lecture du
+            // solde : deux dépôts simultanés ne peuvent plus le dépasser.
+            $saving = Saving::where('user_id', $userId)
+                ->lockForUpdate()
+                ->findOrFail($id);
 
             $accountId = $validated['source_account_id'] ?? $saving->account_id;
 
@@ -81,7 +91,11 @@ class SavingController extends Controller
                 ]);
             }
 
-            $account = Account::where('user_id', $request->user()->id)->findOrFail($accountId);
+            $account = Account::where('user_id', $userId)
+                ->whereKey($accountId)
+                ->lockForUpdate()
+                ->firstOrFail();
+
             $amountInAccountCurrency = (float) $validated['amount'];
 
             if ((float) $account->balance < $amountInAccountCurrency) {
@@ -118,7 +132,14 @@ class SavingController extends Controller
         ]);
 
         return DB::transaction(function () use ($request, $id, $validated) {
-            $saving = Saving::where('user_id', $request->user()->id)->with('account')->findOrFail($id);
+            $userId = $request->user()->id;
+
+            // Même ordre que le dépôt : objectif puis compte. Sans ce verrou,
+            // deux retraits simultanés pouvaient retirer plus que le solde de
+            // l'épargne.
+            $saving = Saving::where('user_id', $userId)
+                ->lockForUpdate()
+                ->findOrFail($id);
 
             $accountId = $validated['source_account_id'] ?? $saving->account_id;
 
@@ -134,7 +155,11 @@ class SavingController extends Controller
                 ]);
             }
 
-            $account = Account::where('user_id', $request->user()->id)->findOrFail($accountId);
+            $account = Account::where('user_id', $userId)
+                ->whereKey($accountId)
+                ->lockForUpdate()
+                ->firstOrFail();
+
             $amountInAccountCurrency = (float) $validated['amount'];
 
             $account->increment('balance', $amountInAccountCurrency);

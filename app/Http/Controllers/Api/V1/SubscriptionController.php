@@ -7,7 +7,6 @@ use App\Models\Account;
 use App\Models\Caisse;
 use App\Models\Movement;
 use App\Models\Subscription;
-use App\Services\Wallet\MoneyTarget;
 use App\Services\Wallet\WalletService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +23,7 @@ class SubscriptionController extends Controller
             ->with('account:id,name,currency_code')
             ->with('caisse:id,name,currency_code')
             ->get();
+
         return response()->json($subs);
     }
 
@@ -46,12 +46,14 @@ class SubscriptionController extends Controller
         $validated['user_id'] = $userId;
 
         $sub = Subscription::create($validated);
+
         return response()->json($sub->load(['account:id,name,currency_code', 'caisse:id,name,currency_code']), 201);
     }
+
     public function update(Request $request, string $id)
     {
         $user_id = $request->user()->id;
-        $sub = Subscription::where('user_id',$user_id)->findOrFail($id);
+        $sub = Subscription::where('user_id', $user_id)->findOrFail($id);
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
@@ -68,14 +70,15 @@ class SubscriptionController extends Controller
         $validated['user_id'] = $user_id;
 
         $sub->update($validated);
+
         return response()->json($sub->load(['account:id,name,currency_code', 'caisse:id,name,currency_code']), 201);
     }
 
     public function toggle(Request $request, string $id)
     {
         $user_id = $request->user()->id;
-        $sub = Subscription::where('user_id',$user_id)->findOrFail($id);
-        $sub->update(['is_active' => !$sub->is_active]);
+        $sub = Subscription::where('user_id', $user_id)->findOrFail($id);
+        $sub->update(['is_active' => ! $sub->is_active]);
 
         return response()->json($sub->load(['account:id,name,currency_code', 'caisse:id,name,currency_code']), 201);
     }
@@ -92,7 +95,10 @@ class SubscriptionController extends Controller
 
         return DB::transaction(function () use ($request, $id, $validated) {
             $userId = $request->user()->id;
-            $sub = Subscription::where('user_id', $userId)->with(['account', 'caisse'])->findOrFail($id);
+            $sub = Subscription::where('user_id', $userId)
+                ->with(['account', 'caisse'])
+                ->lockForUpdate()
+                ->findOrFail($id);
 
             // Cible du paiement : celle de l'abonnement, sauf surcharge explicite.
             $accountId = $validated['account_id'] ?? $sub->account_id;
@@ -163,15 +169,23 @@ class SubscriptionController extends Controller
     protected function reverseMovement(string $userId, Movement $movement): void
     {
         if ($movement->from_type === 'account' && $movement->from_id) {
-            Account::where('user_id', $userId)
-                ->where('id', $movement->from_id)
-                ->increment('balance', (float) $movement->amount);
+            $account = Account::where('user_id', $userId)
+                ->whereKey($movement->from_id)
+                ->lockForUpdate()
+                ->first();
+
+            if ($account) {
+                $account->increment('balance', (float) $movement->amount);
+            }
 
             return;
         }
 
         if ($movement->from_type === 'caisse' && $movement->from_id) {
-            $caisse = Caisse::where('user_id', $userId)->find($movement->from_id);
+            $caisse = Caisse::where('user_id', $userId)
+                ->whereKey($movement->from_id)
+                ->lockForUpdate()
+                ->first();
 
             if ($caisse) {
                 // On ne rend jamais plus que ce qui a été consommé.
@@ -183,18 +197,15 @@ class SubscriptionController extends Controller
     public function destroy(Request $request, string $id)
     {
         $user_id = $request->user()->id;
-        $sub = Subscription::where('user_id',$user_id)->findOrFail($id);
-
-        if (! $sub) {
-            throw ValidationException::withMessages([
-                'id' => ["Abonnement introuvable."],
-            ]);
-        }
 
         // Un abonnement supprimé doit rendre l'argent qu'il a consommé : sans
         // cela, le solde du compte (ou le quota de la caisse) resterait amputé
         // alors que plus aucun paiement n'existe dans les rapports.
-        return DB::transaction(function () use ($user_id, $sub) {
+        return DB::transaction(function () use ($user_id, $id) {
+            $sub = Subscription::where('user_id', $user_id)
+                ->lockForUpdate()
+                ->findOrFail($id);
+
             $movements = Movement::where('user_id', $user_id)
                 ->where('related_type', 'subscription')
                 ->where('related_id', $sub->id)

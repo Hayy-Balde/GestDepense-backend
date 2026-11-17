@@ -20,7 +20,18 @@ class InvoicePayment extends Model
         'date' => 'date',
     ];
 
-    public function invoice(): BelongsTo { return $this->belongsTo(Invoice::class); }
-    public function account(): BelongsTo { return $this->belongsTo(Account::class); }
-    public function caisse(): BelongsTo { return $this->belongsTo(Caisse::class); }
+    public function invoice(): BelongsTo
+    {
+        return $this->belongsTo(Invoice::class);
+    }
+
+    public function account(): BelongsTo
+    {
+        return $this->belongsTo(Account::class);
+    }
+
+    public function caisse(): BelongsTo
+    {
+        return $this->belongsTo(Caisse::class);
+    }
 }

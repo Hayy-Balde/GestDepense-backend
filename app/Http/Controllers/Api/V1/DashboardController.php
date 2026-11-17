@@ -3,14 +3,14 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use App\Models\Expense;
-use App\Models\Income;
 use App\Models\Account;
 use App\Models\Caisse;
+use App\Models\Expense;
+use App\Models\Income;
 use App\Models\Saving;
 use App\Services\CashFlowService;
-use Illuminate\Http\Request;
 use Carbon\Carbon;
+use Illuminate\Http\Request;
 
 class DashboardController extends Controller
 {
@@ -138,7 +138,7 @@ class DashboardController extends Controller
         $userId = $request->user()->id;
         // $currentMonth = Carbon::now()->startOfMonth();
         $currentMonth = Carbon::parse("$request->year-$request->month-01")->startOfMonth();
-        
+
         $breakdown = Expense::where('user_id', $userId)
             ->where('date', '>=', $currentMonth)
             ->selectRaw('category_id, sum(amount) as total')

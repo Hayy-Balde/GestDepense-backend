@@ -5,16 +5,16 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Concerns\DefinesEntryRules;
 use App\Http\Controllers\Controller;
 use App\Models\Expense;
+use App\Repositories\Interfaces\ExpenseRepositoryInterface;
 use App\Services\ExpenseService;
 use Illuminate\Http\Request;
-
-use App\Repositories\Interfaces\ExpenseRepositoryInterface;
 
 class ExpenseController extends Controller
 {
     use DefinesEntryRules;
 
     protected ExpenseService $expenseService;
+
     protected ExpenseRepositoryInterface $expenseRepository;
 
     public function __construct(ExpenseService $expenseService, ExpenseRepositoryInterface $expenseRepository)
@@ -23,54 +23,58 @@ class ExpenseController extends Controller
         $this->expenseRepository = $expenseRepository;
     }
 
-    public function index(Request $request) 
-    { 
+    public function index(Request $request)
+    {
         $filters = $request->only(['category_id', 'account_id', 'start_date', 'end_date', 'month', 'year']);
-        return response()->json($this->expenseRepository->getAll($filters)); 
+
+        return response()->json($this->expenseRepository->getAll($filters));
     }
 
-    public function store(Request $request) 
-    { 
+    public function store(Request $request)
+    {
         $validated = $request->validate($this->expenseRules(false));
 
         // Add user_id automatically
         $validated['user_id'] = $request->user()->id ?? null;
 
         $expense = $this->expenseService->createExpense($validated);
+
         return response()->json([
             'message' => 'Dépense enregistrée avec succès.',
             'expense' => $expense,
         ], 201);
     }
 
-    public function show($id) 
-    { 
-        return response()->json($this->expenseRepository->getById($id)); 
+    public function show($id)
+    {
+        return response()->json($this->expenseRepository->getById($id));
     }
 
-    public function update(Request $request, $id) 
-    { 
+    public function update(Request $request, $id)
+    {
         $expense = $this->expenseService->updateExpense($id, $request->validate($this->expenseRules(true)));
+
         return response()->json([
             'message' => 'Dépense mise à jour avec succès.',
             'expense' => $expense,
-        ]); 
+        ]);
     }
 
-    public function destroy($id) 
-    { 
+    public function destroy($id)
+    {
         $this->expenseService->deleteExpense($id);
-        return response()->json(['message' => 'Dépense supprimée avec succès.']); 
+
+        return response()->json(['message' => 'Dépense supprimée avec succès.']);
     }
 
-    public function export(Request $request) 
-    { 
+    public function export(Request $request)
+    {
         $expenses = Expense::where('user_id', $request->user()->id)
             ->with(['account', 'category'])
             ->orderBy('date', 'desc')
             ->get();
 
-        $filename = 'expenses-' . now()->format('Y-m-d') . '.csv';
+        $filename = 'expenses-'.now()->format('Y-m-d').'.csv';
 
         return response()->streamDownload(function () use ($expenses) {
             $handle = fopen('php://output', 'w');

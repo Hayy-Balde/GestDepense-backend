@@ -51,7 +51,7 @@ trait DefinesEntryRules
      *
      * @return array<string, mixed>
      */
-    protected function expenseRules(bool $isUpdate): array
+    protected function expenseRules(bool $isUpdate, bool $requireCurrency = true): array
     {
         $required = $isUpdate ? 'sometimes|required' : 'required';
 
@@ -59,7 +59,7 @@ trait DefinesEntryRules
             'amount' => $required.'|numeric|min:0.01',
             'title' => $required.'|string|max:255',
             'date' => $required.'|date',
-            'currency_code' => $required.'|string|size:3',
+            'currency_code' => $requireCurrency ? $required.'|string|size:3' : 'sometimes|string|size:3',
             'category_id' => [$required, 'uuid', $this->ownedOrSystemCategory()],
             // Une dépense sort soit d'un compte, soit d'une caisse.
             'account_id' => [
@@ -81,7 +81,7 @@ trait DefinesEntryRules
     /**
      * @return array<string, mixed>
      */
-    protected function incomeRules(bool $isUpdate): array
+    protected function incomeRules(bool $isUpdate, bool $requireCurrency = true): array
     {
         $required = $isUpdate ? 'sometimes|required' : 'required';
 
@@ -91,7 +91,7 @@ trait DefinesEntryRules
             'account_id' => $required.'|uuid|'.$this->owned('accounts'),
             'category_id' => [$required, 'uuid', $this->ownedOrSystemCategory()],
             'date' => $required.'|date',
-            'currency_code' => $required.'|string|size:3',
+            'currency_code' => $requireCurrency ? $required.'|string|size:3' : 'sometimes|string|size:3',
             'payment_method' => ['sometimes', 'nullable', 'string', Rule::in([
                 'cash', 'bank_transfer', 'mobile_money', 'credit_card', 'debit_card', 'check', 'other',
             ])],

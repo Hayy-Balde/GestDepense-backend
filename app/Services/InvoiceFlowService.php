@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Models\InvoicePayment;
 use App\Services\Wallet\ResolvesTargets;
 use Carbon\Carbon;
+use Illuminate\Support\Collection;
 
 /**
  * Cash-flow produced by invoices.
@@ -126,7 +127,7 @@ class InvoiceFlowService
     /**
      * Payments of the period, ordered by date.
      *
-     * @return \Illuminate\Support\Collection<int, InvoicePayment>
+     * @return Collection<int, InvoicePayment>
      */
     private function payments(string $userId, Carbon $start, Carbon $end)
     {

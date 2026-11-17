@@ -29,7 +29,7 @@ class SearchController extends Controller
         $month = (int) $request->query('month', now()->month);
         $year = (int) $request->query('year', now()->year);
 
-        $searchTerm = '%' . $q . '%';
+        $searchTerm = '%'.$q.'%';
 
         $expenses = Expense::with('category')
             ->where('user_id', $userId)

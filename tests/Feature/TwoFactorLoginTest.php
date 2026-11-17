@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /**
@@ -30,7 +31,7 @@ class TwoFactorLoginTest extends TestCase
         ]);
     }
 
-    private function login(array $payload): \Illuminate\Testing\TestResponse
+    private function login(array $payload): TestResponse
     {
         return $this->postJson('/api/v1/auth/login', $payload);
     }

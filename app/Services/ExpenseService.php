@@ -2,12 +2,14 @@
 
 namespace App\Services;
 
-use App\Models\Expense;
 use App\Models\Account;
-use App\Models\Caisse;
 use App\Models\Budget;
 use App\Models\BudgetCategory;
+use App\Models\Caisse;
+use App\Models\Expense;
 use App\Models\Movement;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Facades\DB;
 
 class ExpenseService
 {
@@ -18,15 +20,24 @@ class ExpenseService
 
     public function createExpense(array $data)
     {
-        return \Illuminate\Support\Facades\DB::transaction(function () use ($data) {
+        return DB::transaction(function () use ($data) {
+            // Les comptes/caisses sont verrouillés AVANT l'insertion : l'INSERT
+            // prend un verrou `KEY SHARE` sur la ligne référencée par la clé
+            // étrangère. Deux créations simultanées qui insèrent d'abord puis
+            // demandent `FOR UPDATE` s'attendent mutuellement (deadlock 40P01).
+            $caisseId = $data['caisse_id'] ?? null;
+            $accountId = ! $caisseId && ! empty($data['account_id']) ? $data['account_id'] : null;
+
+            $accounts = $this->lockAccounts([$accountId]);
+            $caisses = $this->lockCaisses([$caisseId]);
+
             $expense = Expense::create($data);
 
-            if (isset($data['account_id']) && !$expense->caisse_id) {
-                $accounts = $this->lockAccounts([$data['account_id']]);
-                $account = $accounts[$data['account_id']] ?? null;
+            if ($accountId) {
+                $account = $accounts[$accountId] ?? null;
 
                 if (! $account) {
-                    throw new \Illuminate\Database\Eloquent\ModelNotFoundException();
+                    throw new ModelNotFoundException;
                 }
 
                 $amount = $this->convertToAccountCurrency((float) $expense->amount, $expense->currency_code, $account);
@@ -43,12 +54,11 @@ class ExpenseService
                 ]);
             }
 
-            if ($expense->caisse_id) {
-                $caisses = $this->lockCaisses([$expense->caisse_id]);
-                $caisse = $caisses[$expense->caisse_id] ?? null;
+            if ($caisseId) {
+                $caisse = $caisses[$caisseId] ?? null;
 
                 if (! $caisse) {
-                    throw new \Illuminate\Database\Eloquent\ModelNotFoundException();
+                    throw new ModelNotFoundException;
                 }
 
                 $this->movements->spendFromCaisse($expense->user_id, $caisse, (float) $expense->amount, "Dépense : {$expense->title}");
@@ -69,15 +79,15 @@ class ExpenseService
 
     public function deleteExpense(string $id)
     {
-        return \Illuminate\Support\Facades\DB::transaction(function () use ($id) {
+        return DB::transaction(function () use ($id) {
             $expense = Expense::whereKey($id)->lockForUpdate()->firstOrFail();
 
-            if ($expense->account_id && !$expense->caisse_id) {
+            if ($expense->account_id && ! $expense->caisse_id) {
                 $accounts = $this->lockAccounts([$expense->account_id]);
                 $account = $accounts[$expense->account_id] ?? null;
 
                 if (! $account) {
-                    throw new \Illuminate\Database\Eloquent\ModelNotFoundException();
+                    throw new ModelNotFoundException;
                 }
 
                 $amount = $this->convertToAccountCurrency((float) $expense->amount, $expense->currency_code, $account);
@@ -99,7 +109,7 @@ class ExpenseService
                 $caisse = $caisses[$expense->caisse_id] ?? null;
 
                 if (! $caisse) {
-                    throw new \Illuminate\Database\Eloquent\ModelNotFoundException();
+                    throw new ModelNotFoundException;
                 }
 
                 $this->movements->revertExpenseFromCaisse($expense->user_id, $caisse, (float) $expense->amount, "Suppression de dépense : {$expense->title}");
@@ -120,7 +130,7 @@ class ExpenseService
 
     public function updateExpense(string $id, array $data)
     {
-        return \Illuminate\Support\Facades\DB::transaction(function () use ($id, $data) {
+        return DB::transaction(function () use ($id, $data) {
             $expense = Expense::whereKey($id)->lockForUpdate()->firstOrFail();
 
             // Défense en profondeur : même avec une liste blanche côté contrôleur,
@@ -138,7 +148,10 @@ class ExpenseService
             $oldMonth = (int) $expense->date->month;
             $oldYear = (int) $expense->date->year;
 
-            $expense->update($data);
+            // Valeurs préparées sans écriture : l'UPDATE d'une clé étrangère
+            // prendrait un verrou `KEY SHARE` sur le nouveau compte/caisse
+            // avant notre `FOR UPDATE` (risque de deadlock).
+            $expense->fill($data);
 
             $newAccountId = $expense->account_id;
             $newCaisseId = $expense->caisse_id;
@@ -158,8 +171,10 @@ class ExpenseService
             $accounts = $this->lockAccounts([$oldAccountId, $newAccountId]);
             $caisses = $this->lockCaisses([$oldCaisseId, $newCaisseId]);
 
+            $expense->save();
+
             // Restore old account balance (only if the old expense was account-funded)
-            if ($oldAccountId && !$oldCaisseId) {
+            if ($oldAccountId && ! $oldCaisseId) {
                 $account = $accounts[$oldAccountId] ?? null;
                 if ($account) {
                     $amount = $this->convertToAccountCurrency($oldAmount, $oldCurrency, $account);
@@ -180,7 +195,7 @@ class ExpenseService
             }
 
             // Apply new account balance (only if the new expense is account-funded)
-            if ($newAccountId && !$newCaisseId) {
+            if ($newAccountId && ! $newCaisseId) {
                 $account = $accounts[$newAccountId] ?? null;
                 if ($account) {
                     $amount = $this->convertToAccountCurrency($newAmount, $newCurrency, $account);
@@ -210,11 +225,11 @@ class ExpenseService
 
             // Apply new caisse
             if ($newCaisseId) {
-                if (!($newCaisseId === $oldCaisseId && $oldAmount === $newAmount && $oldCurrency === $newCurrency)) {
+                if (! ($newCaisseId === $oldCaisseId && $oldAmount === $newAmount && $oldCurrency === $newCurrency)) {
                     $newCaisse = $caisses[$newCaisseId] ?? null;
 
                     if (! $newCaisse) {
-                        throw new \Illuminate\Database\Eloquent\ModelNotFoundException();
+                        throw new ModelNotFoundException;
                     }
 
                     $this->movements->spendFromCaisse($expense->user_id, $newCaisse, $newAmount, "Dépense : {$expense->title}");
@@ -245,6 +260,7 @@ class ExpenseService
         }
 
         return Account::whereIn('id', $ids)
+            ->orderBy('id')
             ->lockForUpdate()
             ->get()
             ->keyBy('id')
@@ -267,6 +283,7 @@ class ExpenseService
         }
 
         return Caisse::whereIn('id', $ids)
+            ->orderBy('id')
             ->lockForUpdate()
             ->get()
             ->keyBy('id')
@@ -280,21 +297,27 @@ class ExpenseService
 
     protected function applyToBudgetChange(string $userId, string $categoryId, int $month, int $year, float $amount, int $sign): void
     {
-        if ($amount <= 0) return;
+        if ($amount <= 0) {
+            return;
+        }
 
         $budget = Budget::where('user_id', $userId)
             ->where('month', $month)
             ->where('year', $year)
             ->first();
 
-        if (!$budget) return;
+        if (! $budget) {
+            return;
+        }
 
         $budgetCategory = BudgetCategory::where('budget_id', $budget->id)
             ->where('category_id', $categoryId)
             ->first();
 
-        if (!$budgetCategory) {
-            if ($sign < 0) return;
+        if (! $budgetCategory) {
+            if ($sign < 0) {
+                return;
+            }
             $budgetCategory = BudgetCategory::create([
                 'budget_id' => $budget->id,
                 'category_id' => $categoryId,

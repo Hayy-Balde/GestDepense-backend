@@ -8,24 +8,24 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create("incomes", function (Blueprint $table) {
-            $table->uuid("id")->primary();
-            $table->foreignUuid("user_id")->constrained("users")->cascadeOnDelete();
-            $table->foreignUuid("account_id")->constrained("accounts")->cascadeOnDelete();
-            $table->foreignUuid("category_id")->constrained("categories");
-            $table->string("title");
-            $table->decimal("amount", 12, 2);
-            $table->string("currency_code", 3)->default("EUR");
-            $table->date("date");
-            $table->string("source_type")->nullable();
-            $table->boolean("is_recurring")->default(false);
-            $table->string("recurrence_rule")->nullable();
+        Schema::create('incomes', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->foreignUuid('user_id')->constrained('users')->cascadeOnDelete();
+            $table->foreignUuid('account_id')->constrained('accounts')->cascadeOnDelete();
+            $table->foreignUuid('category_id')->constrained('categories');
+            $table->string('title');
+            $table->decimal('amount', 12, 2);
+            $table->string('currency_code', 3)->default('EUR');
+            $table->date('date');
+            $table->string('source_type')->nullable();
+            $table->boolean('is_recurring')->default(false);
+            $table->string('recurrence_rule')->nullable();
             $table->timestamps();
         });
     }
 
     public function down(): void
     {
-        Schema::dropIfExists("incomes");
+        Schema::dropIfExists('incomes');
     }
 };

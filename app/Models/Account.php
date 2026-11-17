@@ -5,15 +5,15 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\AccountType;
-use App\Traits\HasUuid;
 use App\Traits\BelongsToUser;
+use App\Traits\HasUuid;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Account extends Model
 {
-    use HasFactory, HasUuid, BelongsToUser;
+    use BelongsToUser, HasFactory, HasUuid;
 
     protected $guarded = ['id'];
 
@@ -68,6 +68,6 @@ class Account extends Model
 
     public function getFormattedBalanceAttribute(): string
     {
-        return number_format((float) $this->balance, 2) . ' ' . $this->currency_code;
+        return number_format((float) $this->balance, 2).' '.$this->currency_code;
     }
 }

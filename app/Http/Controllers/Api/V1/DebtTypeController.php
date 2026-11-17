@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Models\DebtType;
+
 class DebtTypeController extends ConfigCrudController
 {
     protected function model(): string
     {
-        return \App\Models\DebtType::class;
+        return DebtType::class;
     }
 
     protected function validationRules(bool $isUpdate): array

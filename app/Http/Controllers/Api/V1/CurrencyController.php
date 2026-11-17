@@ -6,7 +6,6 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Models\Currency;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 
 class CurrencyController extends ConfigCrudController
 {
@@ -18,6 +17,7 @@ class CurrencyController extends ConfigCrudController
     protected function validationRules(bool $isUpdate): array
     {
         $value = request()->route('value');
+
         return [
             'code' => $isUpdate ? 'sometimes|string|size:3' : 'required|string|size:3|unique:currencies,code',
             'name' => 'required|string|max:100',

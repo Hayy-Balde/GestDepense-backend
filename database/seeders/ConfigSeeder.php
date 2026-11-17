@@ -8,7 +8,6 @@ use App\Models\Category;
 use App\Models\Currency;
 use App\Models\DebtType;
 use App\Models\PaymentMethod;
-use App\Models\SubCategory;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
 
@@ -118,6 +117,7 @@ class ConfigSeeder extends Seeder
             $existing = Category::where('is_system', true)->where('slug', $key)->first();
             if ($existing) {
                 $existing->update($category);
+
                 continue;
             }
             Category::create([
@@ -145,6 +145,7 @@ class ConfigSeeder extends Seeder
             $existing = Category::where('is_system', true)->where('slug', $key)->first();
             if ($existing) {
                 $existing->update($category);
+
                 continue;
             }
             Category::create([

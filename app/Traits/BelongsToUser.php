@@ -30,7 +30,7 @@ trait BelongsToUser
 
         static::addGlobalScope('user', function (Builder $builder) {
             if (auth()->check()) {
-                $builder->where($builder->getModel()->getTable() . '.user_id', auth()->id());
+                $builder->where($builder->getModel()->getTable().'.user_id', auth()->id());
             }
         });
     }

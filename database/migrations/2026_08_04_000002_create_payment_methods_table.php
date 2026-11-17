@@ -8,18 +8,18 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create("payment_methods", function (Blueprint $table) {
-            $table->string("value")->primary();
-            $table->string("label");
-            $table->string("icon")->nullable();
-            $table->integer("sort_order")->default(0);
-            $table->boolean("is_active")->default(true);
+        Schema::create('payment_methods', function (Blueprint $table) {
+            $table->string('value')->primary();
+            $table->string('label');
+            $table->string('icon')->nullable();
+            $table->integer('sort_order')->default(0);
+            $table->boolean('is_active')->default(true);
             $table->timestamps();
         });
     }
 
     public function down(): void
     {
-        Schema::dropIfExists("payment_methods");
+        Schema::dropIfExists('payment_methods');
     }
 };

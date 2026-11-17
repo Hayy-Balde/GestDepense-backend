@@ -17,6 +17,7 @@ class CaisseController extends Controller
         $caisses = Caisse::with('sourceAccount')
             ->where('user_id', $request->user()->id)
             ->get();
+
         return response()->json($caisses);
     }
 
@@ -50,6 +51,7 @@ class CaisseController extends Controller
         $caisse = Caisse::where('user_id', $request->user()->id)
             ->with('sourceAccount')
             ->findOrFail($id);
+
         return response()->json($caisse);
     }
 

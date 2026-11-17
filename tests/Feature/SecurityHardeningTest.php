@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Exceptions\BusinessException;
+use App\Models\Currency;
 use App\Models\User;
 use App\Services\CurrencyConverter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -115,6 +116,7 @@ class SecurityHardeningTest extends TestCase
 
     public function test_profile_update_validates_currency_and_preferences(): void
     {
+        Currency::create(['code' => 'USD', 'name' => 'Dollar US', 'symbol' => '$', 'decimal_places' => 2]);
         $user = User::factory()->create();
         $token = $user->createToken('test')->plainTextToken;
 

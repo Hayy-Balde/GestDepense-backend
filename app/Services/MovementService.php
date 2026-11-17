@@ -212,8 +212,8 @@ class MovementService
             $remaining = (float) $caisse->budget_amount - (float) $caisse->spent_amount;
 
             if ($remaining > 0) {
-                if (!$destAccount) {
-                    throw new BusinessException('La caisse contient encore ' . $remaining . ' : choisissez un compte de destination.');
+                if (! $destAccount) {
+                    throw new BusinessException('La caisse contient encore '.$remaining.' : choisissez un compte de destination.');
                 }
 
                 // Le reste est libellé dans la devise de la caisse : le compte
@@ -251,6 +251,7 @@ class MovementService
             }
 
             $caisse->update(['status' => 'closed']);
+
             return $caisse->fresh();
         });
     }
@@ -283,7 +284,7 @@ class MovementService
 
             if ($remaining > 0) {
                 if ($mode === 'redirect') {
-                    if (!$destAccount) {
+                    if (! $destAccount) {
                         throw new BusinessException('Redirection demandée : choisissez un compte de destination.');
                     }
 

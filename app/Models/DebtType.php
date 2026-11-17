@@ -14,7 +14,9 @@ class DebtType extends Model
     protected $guarded = [];
 
     protected $primaryKey = 'value';
+
     public $incrementing = false;
+
     protected $keyType = 'string';
 
     protected $casts = [

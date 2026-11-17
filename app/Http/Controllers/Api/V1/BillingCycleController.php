@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Models\BillingCycle;
+
 class BillingCycleController extends ConfigCrudController
 {
     protected function model(): string
     {
-        return \App\Models\BillingCycle::class;
+        return BillingCycle::class;
     }
 
     protected function validationRules(bool $isUpdate): array

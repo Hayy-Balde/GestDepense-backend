@@ -61,7 +61,7 @@ class Category extends Model
     {
         return $query->where(function ($q) use ($userId) {
             $q->where('is_system', true)
-              ->orWhere('user_id', $userId ?? auth()->id());
+                ->orWhere('user_id', $userId ?? auth()->id());
         });
     }
 }

@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Concerns\HasUuids;
 
 class DebtPayment extends Model
 {
@@ -19,8 +19,18 @@ class DebtPayment extends Model
         'date' => 'date',
     ];
 
-    public function debt() { return $this->belongsTo(Debt::class); }
+    public function debt()
+    {
+        return $this->belongsTo(Debt::class);
+    }
 
-    public function account() { return $this->belongsTo(Account::class); }
-    public function caisse() { return $this->belongsTo(Caisse::class); }
+    public function account()
+    {
+        return $this->belongsTo(Account::class);
+    }
+
+    public function caisse()
+    {
+        return $this->belongsTo(Caisse::class);
+    }
 }

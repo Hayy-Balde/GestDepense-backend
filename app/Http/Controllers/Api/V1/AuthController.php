@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Exceptions\EmailDeliveryException;
 use App\Helpers\UserAgentParser;
 use App\Http\Controllers\Controller;
 use App\Models\User;
@@ -35,7 +36,14 @@ class AuthController extends Controller
             'currency_code' => 'nullable|string|size:3',
         ]);
 
-        $user = $this->authService->registerUser($validated);
+        try {
+            $user = $this->authService->registerUser($validated);
+        } catch (EmailDeliveryException $e) {
+            return response()->json([
+                'message' => $e->getMessage(),
+                'code' => 'email_delivery_failed',
+            ], 503);
+        }
 
         return $this->issueToken($request, $user, 201);
     }
@@ -131,9 +139,9 @@ class AuthController extends Controller
      * anciennes que la limite configurée.
      *
      * @param  bool  $remember  Lorsque vrai (case « se souvenir de moi »), le
-     *                           jeton reçoit la durée de vie longue prévue pour
-     *                           ce cas. La case était purement décorative :
-     *                           le frontend la cochait toujours, sans effet.
+     *                          jeton reçoit la durée de vie longue prévue pour
+     *                          ce cas. La case était purement décorative :
+     *                          le frontend la cochait toujours, sans effet.
      */
     private function issueToken(Request $request, User $user, int $status = 200, bool $remember = false)
     {
@@ -212,9 +220,9 @@ class AuthController extends Controller
         // On applique désormais les mêmes règles que `/auth/preferences`.
         $validated = $request->validate([
             'name' => 'sometimes|string|max:255',
-            'currency_code' => 'sometimes|string|size:3',
-            'timezone' => 'sometimes|string|max:50',
-            'locale' => 'sometimes|string|size:2',
+            'currency_code' => 'sometimes|string|size:3|exists:currencies,code',
+            'timezone' => 'sometimes|string|max:50|timezone:all',
+            'locale' => 'sometimes|string|alpha|size:2',
             'preferences' => 'sometimes|array',
             'preferences.theme' => 'sometimes|in:light,dark,system',
             'preferences.compact_mode' => 'sometimes|boolean',

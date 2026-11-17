@@ -15,7 +15,7 @@ class SubscriptionService
     public function calculateNextBillingDate(Subscription $subscription): Carbon
     {
         $currentDate = Carbon::parse($subscription->next_billing_date);
-        
+
         switch ($subscription->billing_cycle) {
             case 'monthly':
                 return $currentDate->addMonth();
@@ -32,7 +32,7 @@ class SubscriptionService
     {
         $subscription->next_billing_date = $this->calculateNextBillingDate($subscription);
         $subscription->save();
-        
+
         // This is where an Expense creation could automatically be triggered
         // if auto-pay is enabled.
     }

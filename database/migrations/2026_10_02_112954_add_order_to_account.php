@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('accounts', function (Blueprint $table) {
-            $table->integer("order")->default(0)->after('credit_limit');
+            $table->integer('order')->default(0)->after('credit_limit');
         });
     }
 

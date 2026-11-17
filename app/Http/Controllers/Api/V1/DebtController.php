@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Exceptions\BusinessException;
 use App\Http\Controllers\Controller;
 use App\Models\Debt;
 use App\Models\DebtPayment;
-use App\Exceptions\BusinessException;
 use App\Models\Movement;
 use App\Services\Wallet\MoneyTarget;
 use App\Services\Wallet\WalletService;
@@ -28,6 +28,7 @@ class DebtController extends Controller
             ->orderBy('due_date')
             ->orderBy('created_at', 'desc')
             ->get();
+
         return response()->json($debts);
     }
 
@@ -91,6 +92,7 @@ class DebtController extends Controller
             $userId = $request->user()->id;
             $debt = Debt::where('user_id', $userId)
                 ->with(['account', 'caisse', 'payments'])
+                ->lockForUpdate()
                 ->findOrFail($id);
 
             $paid = (float) $debt->payments->sum('amount');
@@ -157,7 +159,10 @@ class DebtController extends Controller
 
         return DB::transaction(function () use ($request, $id, $validated) {
             $userId = $request->user()->id;
-            $debt = Debt::where('user_id', $userId)->with('account')->findOrFail($id);
+            $debt = Debt::where('user_id', $userId)
+                ->with('account')
+                ->lockForUpdate()
+                ->findOrFail($id);
 
             if ($validated['amount'] > (float) $debt->remaining_amount) {
                 throw ValidationException::withMessages([
@@ -229,6 +234,7 @@ class DebtController extends Controller
             $userId = $request->user()->id;
             $debt = Debt::where('user_id', $userId)
                 ->with(['account', 'caisse', 'payments.account', 'payments.caisse'])
+                ->lockForUpdate()
                 ->findOrFail($id);
 
             $this->reverseCreationEffect($debt, $this->targetOf($debt->account_id, $debt->caisse_id, $userId, $debt->type === 'borrowed'));
@@ -303,7 +309,7 @@ class DebtController extends Controller
             target: $target,
             direction: $lent ? 'out' : 'in',
             amount: $amount,
-            label: ($lent ? 'Prêt accordé : ' : 'Emprunt : ') . $debt->person_name,
+            label: ($lent ? 'Prêt accordé : ' : 'Emprunt : ').$debt->person_name,
             date: $debt->created_at?->format('Y-m-d') ?? now()->format('Y-m-d'),
             relatedType: 'debt',
             relatedId: $debt->id,
@@ -317,7 +323,7 @@ class DebtController extends Controller
             target: $target,
             direction: $debt->type === 'lent' ? 'in' : 'out',
             amount: $amount,
-            label: ($debt->type === 'lent' ? 'Remboursement reçu : ' : 'Remboursement versé : ') . $debt->person_name,
+            label: ($debt->type === 'lent' ? 'Remboursement reçu : ' : 'Remboursement versé : ').$debt->person_name,
             date: $payment->date?->format('Y-m-d'),
             relatedType: 'debt_payment',
             relatedId: $payment->id,

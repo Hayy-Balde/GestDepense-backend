@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+
 // use App\Models\Notification;
 
 class NotificationController extends Controller
@@ -32,6 +33,7 @@ class NotificationController extends Controller
     {
         $notification = $request->user()->notifications()->findOrFail($id);
         $notification->markAsRead();
+
         return response()->json(['message' => 'Marked as read']);
     }
 }

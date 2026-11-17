@@ -36,7 +36,7 @@ return new class extends Migration
                         'to_id' => $lent ? null : $debt->account_id,
                         'amount' => (float) $debt->amount,
                         'currency_code' => $currency,
-                        'label' => ($lent ? 'Prêt accordé : ' : 'Emprunt : ') . $debt->person_name,
+                        'label' => ($lent ? 'Prêt accordé : ' : 'Emprunt : ').$debt->person_name,
                     ]);
                 }
             });
@@ -71,7 +71,7 @@ return new class extends Migration
                         'to_id' => $inflow ? $payment->account_id : null,
                         'amount' => (float) $payment->amount,
                         'currency_code' => $debt->currency_code ?? $payment->account?->currency_code ?? 'EUR',
-                        'label' => ($inflow ? 'Remboursement reçu : ' : 'Remboursement versé : ') . $debt->person_name,
+                        'label' => ($inflow ? 'Remboursement reçu : ' : 'Remboursement versé : ').$debt->person_name,
                     ]);
                 }
             });

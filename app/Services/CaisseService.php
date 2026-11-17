@@ -15,6 +15,7 @@ class CaisseService
     public function updateCaisse(Caisse $caisse, array $data): Caisse
     {
         $caisse->update($data);
+
         return $caisse;
     }
 
@@ -27,7 +28,7 @@ class CaisseService
             'budget_amount' => $caisse->budget_amount,
             'total_spent' => (float) $totalSpent,
             'remaining_budget' => $caisse->budget_amount - $totalSpent,
-            'percentage_used' => $caisse->budget_amount > 0 ? ($totalSpent / $caisse->budget_amount) * 100 : 0
+            'percentage_used' => $caisse->budget_amount > 0 ? ($totalSpent / $caisse->budget_amount) * 100 : 0,
         ];
     }
 }

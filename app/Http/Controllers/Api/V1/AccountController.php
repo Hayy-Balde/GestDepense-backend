@@ -16,6 +16,7 @@ class AccountController extends Controller
     public function index(Request $request)
     {
         $accounts = Account::where('user_id', $request->user()->id)->get();
+
         return response()->json($accounts);
     }
 
@@ -55,6 +56,7 @@ class AccountController extends Controller
     public function show(Request $request, $id)
     {
         $account = Account::where('user_id', $request->user()->id)->findOrFail($id);
+
         return response()->json($account);
     }
 

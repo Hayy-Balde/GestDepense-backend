@@ -3,16 +3,17 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\Category;
 use App\Models\Expense;
 use App\Models\Income;
-use App\Models\Category;
 use App\Services\CashFlowService;
-use Illuminate\Http\Request;
 use Carbon\Carbon;
+use Illuminate\Http\Request;
 
 class AnalyticsController extends Controller
 {
     public function __construct(private readonly CashFlowService $cashFlow) {}
+
     public function trends(Request $request)
     {
         $userId = $request->user()->id;
@@ -53,18 +54,24 @@ class AnalyticsController extends Controller
 
         foreach (Income::where('user_id', $userId)->whereBetween('date', [$start, $end])->get(['date', 'amount']) as $row) {
             $key = $day($row->date);
-            if (isset($buckets[$key])) $buckets[$key]['incomes'] += (float) $row->amount;
+            if (isset($buckets[$key])) {
+                $buckets[$key]['incomes'] += (float) $row->amount;
+            }
         }
         foreach (Expense::where('user_id', $userId)->whereBetween('date', [$start, $end])->get(['date', 'amount']) as $row) {
             $key = $day($row->date);
-            if (isset($buckets[$key])) $buckets[$key]['expenses'] += (float) $row->amount;
+            if (isset($buckets[$key])) {
+                $buckets[$key]['expenses'] += (float) $row->amount;
+            }
         }
 
         // Debt flows are real cash flows, so the charts must include them too.
         $cashBuckets = $this->cashFlow->buckets($userId, $start, $end, $daily ? 'Y-m-d' : 'Y-m');
 
         foreach ($cashBuckets as $key => $flow) {
-            if (! isset($buckets[$key])) continue;
+            if (! isset($buckets[$key])) {
+                continue;
+            }
             $buckets[$key]['incomes'] += $flow['in'];
             $buckets[$key]['expenses'] += $flow['out'];
         }
@@ -109,6 +116,7 @@ class AnalyticsController extends Controller
 
         $breakdown = $rows->map(function ($row) use ($grandTotal, $categories) {
             $cat = $categories->get($row->category_id);
+
             return [
                 'category' => $cat?->name ?? 'Autre',
                 'amount' => (float) $row->total,

@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Model;
 final class MoneyTarget
 {
     public const ACCOUNT = 'account';
+
     public const CAISSE = 'caisse';
 
     private function __construct(

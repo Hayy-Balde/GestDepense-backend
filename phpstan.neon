@@ -1,0 +1,15 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+    - phpstan-baseline.neon
+
+parameters:
+    paths:
+        - app
+        - routes
+        - database
+
+    # Niveau de départ : les erreurs existantes sont gelées dans
+    # phpstan-baseline.neon ; tout nouveau code doit passer sans erreur.
+    # Monter le niveau progressivement en régénérant la baseline :
+    #   vendor/bin/phpstan analyse --generate-baseline
+    level: 5

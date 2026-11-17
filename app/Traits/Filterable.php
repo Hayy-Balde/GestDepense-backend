@@ -11,7 +11,9 @@ trait Filterable
     public function scopeFilter(Builder $query, array $filters): Builder
     {
         foreach ($filters as $field => $value) {
-            if (is_null($value) || $value === '') continue;
+            if (is_null($value) || $value === '') {
+                continue;
+            }
 
             match (true) {
                 $field === 'search' => $query->where(function ($q) use ($value) {
@@ -38,6 +40,7 @@ trait Filterable
     {
         $field = $field ?? $this->defaultSort;
         $direction = in_array(strtolower($direction), ['asc', 'desc']) ? $direction : 'desc';
+
         return $query->orderBy($field, $direction);
     }
 }

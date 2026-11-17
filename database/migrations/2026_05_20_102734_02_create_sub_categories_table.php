@@ -8,17 +8,17 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create("sub_categories", function (Blueprint $table) {
-            $table->uuid("id")->primary();
-            $table->foreignUuid("category_id")->constrained("categories")->cascadeOnDelete();
-            $table->string("name");
-            $table->string("icon")->nullable();
+        Schema::create('sub_categories', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->foreignUuid('category_id')->constrained('categories')->cascadeOnDelete();
+            $table->string('name');
+            $table->string('icon')->nullable();
             $table->timestamps();
         });
     }
 
     public function down(): void
     {
-        Schema::dropIfExists("sub_categories");
+        Schema::dropIfExists('sub_categories');
     }
 };

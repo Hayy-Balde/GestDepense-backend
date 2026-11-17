@@ -27,6 +27,7 @@ class InvoiceController extends Controller
             ->with('payments.caisse:id,name,currency_code')
             ->orderByDesc('issue_date')
             ->get();
+
         return response()->json($invoices);
     }
 
@@ -93,9 +94,10 @@ class InvoiceController extends Controller
             ]);
         }
 
-        return DB::transaction(function () use ($request, $id, $validated) {
+        return DB::transaction(function () use ($id, $validated) {
             $invoice = Invoice::where('user_id', $userId)
                 ->with(['account', 'caisse', 'payments'])
+                ->lockForUpdate()
                 ->findOrFail($id);
 
             $paid = (float) $invoice->payments->sum('amount');
@@ -151,7 +153,10 @@ class InvoiceController extends Controller
 
         return DB::transaction(function () use ($request, $id, $validated) {
             $userId = $request->user()->id;
-            $invoice = Invoice::where('user_id', $userId)->with('account')->findOrFail($id);
+            $invoice = Invoice::where('user_id', $userId)
+                ->with('account')
+                ->lockForUpdate()
+                ->findOrFail($id);
 
             if ($validated['amount'] > (float) $invoice->remaining_amount) {
                 throw ValidationException::withMessages([
@@ -222,6 +227,7 @@ class InvoiceController extends Controller
             $userId = $request->user()->id;
             $invoice = Invoice::where('user_id', $userId)
                 ->with(['account', 'caisse', 'payments.account', 'payments.caisse'])
+                ->lockForUpdate()
                 ->findOrFail($id);
 
             foreach ($invoice->payments as $payment) {

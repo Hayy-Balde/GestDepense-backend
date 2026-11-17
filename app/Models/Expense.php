@@ -6,9 +6,9 @@ namespace App\Models;
 
 use App\Enums\PaymentMethod;
 use App\Enums\TransactionStatus;
-use App\Traits\HasUuid;
 use App\Traits\BelongsToUser;
 use App\Traits\Filterable;
+use App\Traits\HasUuid;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -17,12 +17,14 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class Expense extends Model
 {
-    use HasFactory, HasUuid, BelongsToUser, Filterable;
+    use BelongsToUser, Filterable, HasFactory, HasUuid;
 
     protected $guarded = ['id'];
 
     protected array $searchable = ['title', 'description', 'notes'];
+
     protected array $filterable = ['payment_method', 'status', 'is_recurring'];
+
     protected string $defaultSort = 'date';
 
     protected $casts = [

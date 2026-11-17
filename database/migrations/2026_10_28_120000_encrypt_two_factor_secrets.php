@@ -26,7 +26,7 @@ return new class extends Migration
         $this->transform(function (string $value): string {
             try {
                 return Crypt::decryptString($value);
-            } catch (\Throwable) {
+            } catch (Throwable) {
                 // Valeur chiffrée avec une autre clé : on la laisse telle
                 // quelle pour ne pas perdre la donnée.
                 return $value;

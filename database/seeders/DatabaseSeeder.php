@@ -19,6 +19,7 @@ class DatabaseSeeder extends Seeder
 
         $this->call([
             ConfigSeeder::class,
+            ExchangeRateSeeder::class,
         ]);
 
         User::factory()->create([

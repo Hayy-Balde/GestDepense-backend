@@ -25,7 +25,7 @@ class AppServiceProvider extends ServiceProvider
     {
         // Pour les JsonResource
         JsonResource::withoutWrapping();
-        
+
         // Optionnel : Forcer l'encodage JSON par défaut
         JsonResponse::macro('customEncoding', function ($data) {
             return response()->json($data, 200, [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

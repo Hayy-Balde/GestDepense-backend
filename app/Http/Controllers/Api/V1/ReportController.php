@@ -10,8 +10,8 @@ use App\Models\Caisse;
 use App\Models\Expense;
 use App\Models\Income;
 use App\Services\CashFlowService;
-use Illuminate\Http\Request;
 use Carbon\Carbon;
+use Illuminate\Http\Request;
 
 class ReportController extends Controller
 {
@@ -122,7 +122,7 @@ class ReportController extends Controller
                 'end' => $end->format('Y-m-d'),
                 'label' => $start->format('Y-m') === $end->format('Y-m')
                     ? $start->translatedFormat('F Y')
-                    : $start->translatedFormat('M Y') . ' – ' . $end->translatedFormat('M Y'),
+                    : $start->translatedFormat('M Y').' – '.$end->translatedFormat('M Y'),
             ],
             'accounts' => $accounts->values(),
             'caisses' => $caisses->values(),

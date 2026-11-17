@@ -48,7 +48,7 @@ class WalletService
     {
         if ($accountId && $caisseId) {
             throw ValidationException::withMessages([
-                'account_id' => ["Choisissez soit un compte, soit une caisse, pas les deux."],
+                'account_id' => ['Choisissez soit un compte, soit une caisse, pas les deux.'],
             ]);
         }
 

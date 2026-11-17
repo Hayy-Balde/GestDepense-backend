@@ -2,16 +2,17 @@
 
 namespace App\Models;
 
-use App\Traits\HasUuid;
 use App\Traits\BelongsToUser;
+use App\Traits\HasUuid;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 class Debt extends Model
 {
-    use HasFactory, HasUuid, BelongsToUser;
+    use BelongsToUser, HasFactory, HasUuid;
 
     protected $guarded = ['id'];
 
@@ -22,9 +23,20 @@ class Debt extends Model
 
     protected $appends = ['progress', 'is_overdue'];
 
-    public function account(): BelongsTo { return $this->belongsTo(Account::class); }
-    public function caisse() { return $this->belongsTo(Caisse::class); }
-    public function payments(): HasMany { return $this->hasMany(DebtPayment::class); }
+    public function account(): BelongsTo
+    {
+        return $this->belongsTo(Account::class);
+    }
+
+    public function caisse(): BelongsTo
+    {
+        return $this->belongsTo(Caisse::class);
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(DebtPayment::class);
+    }
 
     public function getProgressAttribute(): int
     {
@@ -43,6 +55,6 @@ class Debt extends Model
             return false;
         }
 
-        return \Illuminate\Support\Carbon::parse($this->due_date)->lt(now()->startOfDay());
+        return Carbon::parse($this->due_date)->lt(now()->startOfDay());
     }
 }

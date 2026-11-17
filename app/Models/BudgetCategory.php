@@ -42,7 +42,10 @@ class BudgetCategory extends Model
 
     public function getPercentageUsedAttribute(): float
     {
-        if ((float) $this->allocated_amount <= 0) return 0;
+        if ((float) $this->allocated_amount <= 0) {
+            return 0;
+        }
+
         return round(((float) $this->spent_amount / (float) $this->allocated_amount) * 100, 1);
     }
 }

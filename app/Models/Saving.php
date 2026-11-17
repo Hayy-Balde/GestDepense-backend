@@ -6,8 +6,8 @@ namespace App\Models;
 
 use App\Enums\SavingStatus;
 use App\Enums\SavingTransactionType;
-use App\Traits\HasUuid;
 use App\Traits\BelongsToUser;
+use App\Traits\HasUuid;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Saving extends Model
 {
-    use HasFactory, HasUuid, BelongsToUser;
+    use BelongsToUser, HasFactory, HasUuid;
 
     protected $guarded = ['id'];
 
@@ -46,7 +46,10 @@ class Saving extends Model
 
     public function getProgressAttribute(): float
     {
-        if ((float) $this->target_amount <= 0) return 0;
+        if ((float) $this->target_amount <= 0) {
+            return 0;
+        }
+
         return round(((float) $this->current_amount / (float) $this->target_amount) * 100, 1);
     }
 

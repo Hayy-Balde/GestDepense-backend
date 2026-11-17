@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Budget;
 use App\Models\BudgetCategory;
+use App\Models\Expense;
 use Illuminate\Support\Facades\DB;
 
 class BudgetService
@@ -15,11 +16,11 @@ class BudgetService
                 [
                     'user_id' => $data['user_id'],
                     'month' => $data['month'],
-                    'year' => $data['year']
+                    'year' => $data['year'],
                 ],
                 [
                     'total_budget' => $data['total_budget'],
-                    'notes' => $data['notes'] ?? null
+                    'notes' => $data['notes'] ?? null,
                 ]
             );
 
@@ -30,7 +31,7 @@ class BudgetService
                     BudgetCategory::create([
                         'budget_id' => $budget->id,
                         'category_id' => $cat['category_id'],
-                        'allocated_amount' => $cat['allocated_amount']
+                        'allocated_amount' => $cat['allocated_amount'],
                     ]);
                 }
             }
@@ -46,15 +47,19 @@ class BudgetService
             ->where('year', $year)
             ->first();
 
-        if (!$budget) return false;
+        if (! $budget) {
+            return false;
+        }
 
         $budgetCategory = BudgetCategory::where('budget_id', $budget->id)
             ->where('category_id', $categoryId)
             ->first();
 
-        if (!$budgetCategory) return false;
+        if (! $budgetCategory) {
+            return false;
+        }
 
-        $currentSpent = \App\Models\Expense::where('user_id', $userId)
+        $currentSpent = Expense::where('user_id', $userId)
             ->where('category_id', $categoryId)
             ->whereMonth('date', $month)
             ->whereYear('date', $year)

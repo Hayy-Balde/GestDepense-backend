@@ -4,16 +4,16 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-use App\Traits\HasUuid;
 use App\Traits\BelongsToUser;
+use App\Traits\HasUuid;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Caisse extends Model
 {
-    use HasFactory, HasUuid, BelongsToUser;
+    use BelongsToUser, HasFactory, HasUuid;
 
     protected $guarded = ['id'];
 
@@ -56,7 +56,10 @@ class Caisse extends Model
 
     public function getPercentageUsedAttribute(): float
     {
-        if ((float) $this->budget_amount <= 0) return 0;
+        if ((float) $this->budget_amount <= 0) {
+            return 0;
+        }
+
         return round(((float) $this->spent_amount / (float) $this->budget_amount) * 100, 1);
     }
 

@@ -38,7 +38,14 @@ return [
     'google' => [
         'client_id' => env('GOOGLE_CLIENT_ID'),
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
-        'redirect' => env('APP_URL') . '/api/auth/google/callback',
+        'redirect' => env('APP_URL').'/api/auth/google/callback',
+    ],
+
+    // Fournisseur des taux de change (format open.er-api.com :
+    // GET {url}/{base} -> {"rates": {"USD": 1.08, ...}}).
+    'exchange_rates' => [
+        'url' => env('EXCHANGE_RATES_URL', 'https://open.er-api.com/v6/latest'),
+        'base' => env('EXCHANGE_RATES_BASE', 'EUR'),
     ],
 
 ];

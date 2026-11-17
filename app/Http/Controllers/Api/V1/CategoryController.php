@@ -11,9 +11,10 @@ class CategoryController extends Controller
     public function index(Request $request)
     {
         $categories = Category::where('user_id', $request->user()->id)
-                            ->orWhere('is_system', true)
-                            ->orderBy('sort_order')
-                            ->get();
+            ->orWhere('is_system', true)
+            ->orderBy('sort_order')
+            ->get();
+
         return response()->json($categories);
     }
 
@@ -32,6 +33,7 @@ class CategoryController extends Controller
         $validated['is_system'] = false;
 
         $category = Category::create($validated);
+
         return response()->json($category, 201);
     }
 
@@ -39,8 +41,9 @@ class CategoryController extends Controller
     {
         $category = Category::where(function ($q) use ($request) {
             $q->where('user_id', $request->user()->id)
-              ->orWhere('is_system', true);
+                ->orWhere('is_system', true);
         })->findOrFail($id);
+
         return response()->json($category);
     }
 
@@ -64,6 +67,7 @@ class CategoryController extends Controller
             ->findOrFail($id);
 
         $category->update($validated);
+
         return response()->json($category);
     }
 
@@ -74,6 +78,7 @@ class CategoryController extends Controller
             ->findOrFail($id);
 
         $category->delete();
+
         return response()->json(null, 204);
     }
 }

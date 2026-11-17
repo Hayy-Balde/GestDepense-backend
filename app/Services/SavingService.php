@@ -11,6 +11,7 @@ class SavingService
     public function createSaving(array $data): Saving
     {
         $data['current_amount'] = 0;
+
         return Saving::create($data);
     }
 

@@ -11,23 +11,23 @@ class ExpenseRepository implements ExpenseRepositoryInterface
     {
         $query = Expense::query()->with(['account', 'category', 'caisse', 'subCategory']);
 
-        if (!empty($filters['category_id'])) {
+        if (! empty($filters['category_id'])) {
             $query->where('category_id', $filters['category_id']);
         }
 
-        if (!empty($filters['account_id'])) {
+        if (! empty($filters['account_id'])) {
             $query->where('account_id', $filters['account_id']);
         }
 
-        if (!empty($filters['start_date'])) {
+        if (! empty($filters['start_date'])) {
             $query->where('date', '>=', $filters['start_date']);
         }
 
-        if (!empty($filters['end_date'])) {
+        if (! empty($filters['end_date'])) {
             $query->where('date', '<=', $filters['end_date']);
         }
 
-        if (!empty($filters['month']) && !empty($filters['year'])) {
+        if (! empty($filters['month']) && ! empty($filters['year'])) {
             $query->whereYear('date', $filters['year'])->whereMonth('date', $filters['month']);
         }
 
@@ -48,12 +48,14 @@ class ExpenseRepository implements ExpenseRepositoryInterface
     {
         $expense = $this->getById($id);
         $expense->update($data);
+
         return $expense;
     }
 
     public function delete(string $id)
     {
         $expense = $this->getById($id);
+
         return $expense->delete();
     }
 }

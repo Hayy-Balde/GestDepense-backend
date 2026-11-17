@@ -6,6 +6,7 @@ namespace App\Jobs;
 
 use App\Models\Subscription;
 use App\Services\SubscriptionService;
+use Carbon\Carbon;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -30,7 +31,7 @@ class ProcessSubscriptionPayments implements ShouldQueue
     public function handle(SubscriptionService $subscriptions): void
     {
         $today = $this->today !== null
-            ? \Carbon\Carbon::parse($this->today)->toDateString()
+            ? Carbon::parse($this->today)->toDateString()
             : now()->toDateString();
 
         Subscription::query()

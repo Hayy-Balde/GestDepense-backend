@@ -24,7 +24,7 @@ return new class extends Migration
 
         DB::table('movements')->whereNull('date')->update([
             'date' => $driver === 'sqlite'
-                ? DB::raw("date(created_at)")
+                ? DB::raw('date(created_at)')
                 : DB::raw('created_at::date'),
         ]);
     }

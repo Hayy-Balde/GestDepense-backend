@@ -6,7 +6,6 @@ use App\Http\Controllers\Concerns\DefinesEntryRules;
 use App\Http\Controllers\Controller;
 use App\Models\Income;
 use App\Services\IncomeService;
-use Carbon\Carbon;
 use Illuminate\Http\Request;
 
 class IncomeController extends Controller
@@ -39,6 +38,7 @@ class IncomeController extends Controller
         $validated['user_id'] = $request->user()->id;
 
         $income = $this->incomeService->createIncome($validated);
+
         return response()->json([
             'message' => 'Revenu enregistré avec succès.',
             'income' => $income,
@@ -48,6 +48,7 @@ class IncomeController extends Controller
     public function show(Request $request, $id)
     {
         $income = Income::where('user_id', $request->user()->id)->findOrFail($id);
+
         return response()->json($income);
     }
 
@@ -55,6 +56,7 @@ class IncomeController extends Controller
     {
         $income = Income::where('user_id', $request->user()->id)->findOrFail($id);
         $income = $this->incomeService->updateIncome($income, $request->validate($this->incomeRules(true)));
+
         return response()->json([
             'message' => 'Revenu mis à jour avec succès.',
             'income' => $income,

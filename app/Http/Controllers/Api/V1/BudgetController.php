@@ -8,9 +8,9 @@ use App\Models\Budget;
 use App\Models\BudgetCategory;
 use App\Models\Category;
 use App\Models\Expense;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Carbon\Carbon;
 
 class BudgetController extends Controller
 {
@@ -20,17 +20,17 @@ class BudgetController extends Controller
     {
         if ($request->has('month') && $request->has('year')) {
             $budget = Budget::where('user_id', $request->user()->id)
-                            ->where('month', $request->integer('month'))
-                            ->where('year', $request->integer('year'))
-                            ->first();
+                ->where('month', $request->integer('month'))
+                ->where('year', $request->integer('year'))
+                ->first();
 
             return response()->json($budget);
         }
 
         $budgets = Budget::where('user_id', $request->user()->id)
-                        ->orderBy('year', 'desc')
-                        ->orderBy('month', 'desc')
-                        ->get();
+            ->orderBy('year', 'desc')
+            ->orderBy('month', 'desc')
+            ->get();
 
         return response()->json($budgets);
     }
@@ -52,7 +52,7 @@ class BudgetController extends Controller
             'categories.*.allocated_amount' => 'required|numeric|min:0',
         ]);
 
-        try{
+        try {
             DB::beginTransaction();
 
             // Update or Create
@@ -76,9 +76,10 @@ class BudgetController extends Controller
             DB::commit();
 
             return response()->json($budget->load('categories.category'), 201);
-        } catch(\Throwable $th){
+        } catch (\Throwable $th) {
             DB::rollBack();
-            return response()->json("Une erreur est survenue : ". $th->getMessage(), 500);
+
+            return response()->json('Une erreur est survenue : '.$th->getMessage(), 500);
 
         }
     }
@@ -90,9 +91,9 @@ class BudgetController extends Controller
         $year = (int) $request->query('year', Carbon::now()->year);
 
         $budget = Budget::where('user_id', $userId)
-                        ->where('month', $month)
-                        ->where('year', $year)
-                        ->first();
+            ->where('month', $month)
+            ->where('year', $year)
+            ->first();
 
         $allocations = $budget
             ? $budget->categories->keyBy('category_id')
@@ -157,14 +158,14 @@ class BudgetController extends Controller
     public function getByMonth(Request $request, $month, $year)
     {
         $budget = Budget::where('user_id', $request->user()->id)
-                        ->where('month', $month)
-                        ->where('year', $year)
-                        ->first();
-                        
-        if (!$budget) {
+            ->where('month', $month)
+            ->where('year', $year)
+            ->first();
+
+        if (! $budget) {
             return response()->json(['message' => 'Budget not found for this month'], 404);
         }
-        
+
         return response()->json($budget);
     }
 }

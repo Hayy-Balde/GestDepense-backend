@@ -8,6 +8,7 @@ use App\Models\Debt;
 use App\Models\DebtPayment;
 use App\Services\Wallet\ResolvesTargets;
 use Carbon\Carbon;
+use Illuminate\Support\Collection;
 
 /**
  * Cash-flow produced by debts.
@@ -139,7 +140,7 @@ class DebtFlowService
 
             $events[] = [
                 'date' => $debt->created_at->format('Y-m-d'),
-                'title' => ($inflow ? 'Emprunt : ' : 'Prêt accordé : ') . $debt->person_name,
+                'title' => ($inflow ? 'Emprunt : ' : 'Prêt accordé : ').$debt->person_name,
                 'amount' => $this->creationAmount($debt),
                 'currency_code' => $this->targetCurrency($debt->account, $debt->caisse, $debt->currency_code),
                 'account' => $target,
@@ -157,7 +158,7 @@ class DebtFlowService
 
             $events[] = [
                 'date' => $payment->date?->format('Y-m-d'),
-                'title' => ($inflow ? 'Remboursement reçu : ' : 'Remboursement versé : ') . ($debt?->person_name ?? ''),
+                'title' => ($inflow ? 'Remboursement reçu : ' : 'Remboursement versé : ').($debt?->person_name ?? ''),
                 'amount' => $this->paymentAmount($payment),
                 'currency_code' => $this->targetCurrency($payment->account, $payment->caisse, $debt?->currency_code),
                 'account' => $target,
@@ -174,7 +175,7 @@ class DebtFlowService
     }
 
     /**
-     * @return \Illuminate\Support\Collection<int, Debt>
+     * @return Collection<int, Debt>
      */
     private function creations(string $userId, Carbon $start, Carbon $end)
     {
@@ -186,7 +187,7 @@ class DebtFlowService
     }
 
     /**
-     * @return \Illuminate\Support\Collection<int, DebtPayment>
+     * @return Collection<int, DebtPayment>
      */
     private function payments(string $userId, Carbon $start, Carbon $end)
     {

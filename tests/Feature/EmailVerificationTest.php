@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Notifications\VerifyEmailNotification;
+use Illuminate\Contracts\Mail\Factory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
@@ -45,6 +46,28 @@ class EmailVerificationTest extends TestCase
             ->getJson('/api/v1/accounts')
             ->assertStatus(403)
             ->assertJsonPath('code', 'email_verification_required');
+    }
+
+    public function test_registration_is_cancelled_when_the_verification_email_cannot_be_sent(): void
+    {
+        $this->mock(Factory::class, function ($mock): void {
+            $mock->shouldReceive('mailer')->andReturnSelf();
+            $mock->shouldReceive('send')->andThrow(new \RuntimeException('SMTP indisponible'));
+        });
+
+        $this->postJson('/api/v1/auth/register', [
+            'name' => 'SMTP Down',
+            'email' => 'smtp-down@example.com',
+            'password' => 'Password123!@#',
+            'password_confirmation' => 'Password123!@#',
+            'currency_code' => 'EUR',
+        ])
+            ->assertStatus(503)
+            ->assertJsonPath('code', 'email_delivery_failed');
+
+        // Le compte est annulé : l'adresse reste disponible pour une nouvelle
+        // inscription une fois le service email rétabli.
+        $this->assertDatabaseMissing('users', ['email' => 'smtp-down@example.com']);
     }
 
     public function test_a_signed_link_marks_the_email_as_verified(): void

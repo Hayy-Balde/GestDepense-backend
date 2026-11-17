@@ -82,6 +82,90 @@ class QuickEntryTest extends TestCase
         $this->assertEqualsWithDelta(5950.0, $account->fresh()->balance, 0.001);
     }
 
+    public function test_derives_currency_from_the_target_and_ignores_the_client_value(): void
+    {
+        $user = User::factory()->create();
+        $account = $this->accountFor($user);
+        $expenseCat = $this->categoryFor($user, 'expense');
+        $incomeCat = $this->categoryFor($user, 'income');
+
+        $caisse = Caisse::create([
+            'user_id' => $user->id,
+            'name' => 'Caisse GNF',
+            'budget_amount' => 1000.00,
+            'currency_code' => 'GNF',
+        ]);
+
+        $response = $this->actingAs($user, 'sanctum')->postJson('/api/v1/quick-entries', [
+            'entries' => [
+                [
+                    'type' => 'expense', 'title' => 'Compte', 'amount' => 10,
+                    'date' => '2026-03-01', 'account_id' => $account->id,
+                    'category_id' => $expenseCat->id,
+                    // Valeur volontairement fausse : elle doit être ignorée.
+                    'currency_code' => 'USD',
+                ],
+                [
+                    'type' => 'income', 'title' => 'Salaire', 'amount' => 100,
+                    'date' => '2026-03-02', 'account_id' => $account->id,
+                    'category_id' => $incomeCat->id,
+                    // Aucune devise fournie : elle doit être déduite du compte.
+                ],
+                [
+                    'type' => 'expense', 'title' => 'Caisse', 'amount' => 20,
+                    'date' => '2026-03-03', 'account_id' => null, 'caisse_id' => $caisse->id,
+                    'category_id' => $expenseCat->id,
+                    // Aucune devise fournie : elle doit être déduite de la caisse.
+                ],
+            ],
+        ]);
+
+        $response->assertCreated();
+
+        $this->assertSame(
+            'EUR',
+            Expense::where('user_id', $user->id)->where('title', 'Compte')->value('currency_code')
+        );
+        $this->assertSame(
+            'EUR',
+            Income::where('user_id', $user->id)->where('title', 'Salaire')->value('currency_code')
+        );
+        $this->assertSame(
+            'GNF',
+            Expense::where('user_id', $user->id)->where('title', 'Caisse')->value('currency_code')
+        );
+
+        $this->assertEqualsWithDelta(5090.0, $account->fresh()->balance, 0.001);
+        $this->assertEqualsWithDelta(20.0, $caisse->fresh()->spent_amount, 0.001);
+    }
+
+    public function test_rejects_a_line_that_targets_both_an_account_and_a_caisse(): void
+    {
+        $user = User::factory()->create();
+        $account = $this->accountFor($user);
+        $expenseCat = $this->categoryFor($user, 'expense');
+
+        $caisse = Caisse::create([
+            'user_id' => $user->id,
+            'name' => 'Caisse',
+            'budget_amount' => 100.00,
+            'currency_code' => 'EUR',
+        ]);
+
+        $response = $this->actingAs($user, 'sanctum')->postJson('/api/v1/quick-entries', [
+            'entries' => [[
+                'type' => 'expense', 'title' => 'Double cible', 'amount' => 10,
+                'date' => '2026-03-01', 'account_id' => $account->id, 'caisse_id' => $caisse->id,
+                'category_id' => $expenseCat->id,
+            ]],
+        ]);
+
+        $response->assertStatus(422)->assertJsonValidationErrors(['entries.0.caisse_id']);
+        $this->assertSame(0, Expense::where('user_id', $user->id)->count());
+        $this->assertEqualsWithDelta(5000.0, $account->fresh()->balance, 0.001);
+        $this->assertEqualsWithDelta(0.0, $caisse->fresh()->spent_amount, 0.001);
+    }
+
     public function test_nothing_is_written_when_a_single_line_is_invalid(): void
     {
         $user = User::factory()->create();
