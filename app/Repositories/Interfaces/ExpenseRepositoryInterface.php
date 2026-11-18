@@ -4,7 +4,7 @@ namespace App\Repositories\Interfaces;
 
 interface ExpenseRepositoryInterface
 {
-    public function getAll(array $filters);
+    public function getAll(array $filters, int $perPage = 15);
 
     public function getById(string $id);
 

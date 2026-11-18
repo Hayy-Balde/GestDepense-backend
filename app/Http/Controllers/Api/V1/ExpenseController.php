@@ -27,7 +27,10 @@ class ExpenseController extends Controller
     {
         $filters = $request->only(['category_id', 'account_id', 'start_date', 'end_date', 'month', 'year']);
 
-        return response()->json($this->expenseRepository->getAll($filters));
+        // 15 par défaut ; borné pour qu'un client ne puisse pas tout charger d'un coup.
+        $perPage = min(max((int) $request->integer('per_page', 15), 1), 200);
+
+        return response()->json($this->expenseRepository->getAll($filters, $perPage));
     }
 
     public function store(Request $request)

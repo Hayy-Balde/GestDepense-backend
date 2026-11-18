@@ -7,7 +7,7 @@ use App\Repositories\Interfaces\ExpenseRepositoryInterface;
 
 class ExpenseRepository implements ExpenseRepositoryInterface
 {
-    public function getAll(array $filters)
+    public function getAll(array $filters, int $perPage = 15)
     {
         $query = Expense::query()->with(['account', 'category', 'caisse', 'subCategory']);
 
@@ -31,7 +31,7 @@ class ExpenseRepository implements ExpenseRepositoryInterface
             $query->whereYear('date', $filters['year'])->whereMonth('date', $filters['month']);
         }
 
-        return $query->latest('date')->paginate(15);
+        return $query->latest('date')->paginate($perPage);
     }
 
     public function getById(string $id)
