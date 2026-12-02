@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Models\Account;
 use App\Models\Category;
 use App\Models\Expense;
+use App\Models\Income;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -205,5 +206,32 @@ class OfflineSyncTest extends TestCase
             ->assertJsonMissingPath('current');
 
         $this->assertSame('Courses', $expense->fresh()->title);
+    }
+
+    public function test_the_income_history_can_be_downloaded_in_large_pages(): void
+    {
+        $category = Category::create(['user_id' => $this->user->id, 'name' => 'Salaire '.Str::random(5), 'type' => 'income']);
+
+        foreach (range(1, 20) as $n) {
+            Income::create([
+                'category_id' => $category->id,
+                'user_id' => $this->user->id,
+                'account_id' => $this->account->id,
+                'title' => "Salaire {$n}",
+                'amount' => 100,
+                'date' => now()->subDays($n)->toDateString(),
+                'currency_code' => 'EUR',
+            ]);
+        }
+
+        $this->actingAs($this->user, 'sanctum')
+            ->getJson('/api/v1/incomes?per_page=200&start_date='.now()->subYear()->toDateString().'&end_date=2999-12-31')
+            ->assertOk()
+            ->assertJsonPath('per_page', 200)
+            ->assertJsonCount(20, 'data');
+
+        $this->actingAs($this->user, 'sanctum')
+            ->getJson('/api/v1/incomes')
+            ->assertJsonPath('per_page', 15);
     }
 }
