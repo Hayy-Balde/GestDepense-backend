@@ -45,7 +45,10 @@ class SocialAuthTest extends TestCase
             ->assertRedirect('https://accounts.google.com/o/oauth2/auth')
             ->assertCookie('oauth_state_google', $state, false);
 
-        $this->assertSame('google', Cache::get('oauth_state:'.$state));
+        $this->assertSame(
+            ['provider' => 'google', 'code_challenge' => null],
+            Cache::get('oauth_state:'.$state),
+        );
     }
 
     public function test_oauth_callback_rejects_an_unknown_or_replayed_state(): void
