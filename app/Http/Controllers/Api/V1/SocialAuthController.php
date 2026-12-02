@@ -27,6 +27,15 @@ class SocialAuthController extends Controller
      */
     private const ALLOWED_PROVIDERS = ['google'];
 
+    /**
+     * Applications natives (Android, macOS) : la connexion s'ouvre dans le
+     * navigateur du système et revient par le lien profond `fintrack://`.
+     */
+    private const NATIVE_PLATFORMS = ['android', 'desktop'];
+
+    /** Défi PKCE S256 : 43 caractères base64url. */
+    private const PKCE_CHALLENGE_PATTERN = '/^[A-Za-z0-9_-]{43}$/';
+
     public function __construct(
         protected OAuthHandoffService $handoff,
     ) {}
@@ -41,9 +50,24 @@ class SocialAuthController extends Controller
         // Sans ce lien, un attaquant pouvait capturer un callback valide et le
         // faire ouvrir à la victime (login CSRF).
         $state = Str::random(64);
+
+        // Application native : le code de passerelle reviendra par un lien
+        // profond qu'une autre application pourrait déclarer. Il est donc lié
+        // à un défi PKCE dont seule l'appli d'origine connaît le vérificateur.
+        $challenge = null;
+
+        if (in_array($request->query('platform'), self::NATIVE_PLATFORMS, true)) {
+            $challenge = (string) $request->query('code_challenge', '');
+
+            abort_unless(preg_match(self::PKCE_CHALLENGE_PATTERN, $challenge) === 1, 422, 'code_challenge invalide.');
+        }
+
         // Le fournisseur est mémorisé avec l'état : un état émis pour Google ne
         // peut pas être rejoué sur un autre fournisseur si la liste s'agrandit.
-        Cache::put($this->stateKey($state), $provider, 300);
+        Cache::put($this->stateKey($state), [
+            'provider' => $provider,
+            'code_challenge' => $challenge,
+        ], 300);
 
         $socialiteResponse = Socialite::driver($provider)
             ->stateless()
@@ -76,24 +100,31 @@ class SocialAuthController extends Controller
             return $this->errorRedirect('invalid_state', $provider);
         }
 
-        $expectedProvider = Cache::pull($this->stateKey($state));
+        $entry = Cache::pull($this->stateKey($state));
 
-        if ($expectedProvider === null || $expectedProvider !== $provider) {
+        // Ancien format (fournisseur seul), encore possible juste après un déploiement.
+        if (is_string($entry)) {
+            $entry = ['provider' => $entry, 'code_challenge' => null];
+        }
+
+        if (! is_array($entry) || ($entry['provider'] ?? null) !== $provider) {
             return $this->errorRedirect('invalid_state', $provider);
         }
+
+        $challenge = $entry['code_challenge'] ?? null;
 
         try {
             $socialUser = Socialite::driver($provider)->stateless()->user();
         } catch (\Throwable $e) {
             report($e);
 
-            return $this->errorRedirect('oauth_failed', $provider);
+            return $this->errorRedirect('oauth_failed', $provider, $challenge);
         }
 
         $email = $socialUser->getEmail();
 
         if (! is_string($email) || $email === '') {
-            return $this->errorRedirect('email_missing', $provider);
+            return $this->errorRedirect('email_missing', $provider, $challenge);
         }
 
         // Google indique si l'adresse a été vérifiée. Sans ce contrôle, un
@@ -105,7 +136,7 @@ class SocialAuthController extends Controller
         );
 
         if (! $emailVerified) {
-            return $this->errorRedirect('email_unverified', $provider);
+            return $this->errorRedirect('email_unverified', $provider, $challenge);
         }
 
         try {
@@ -113,14 +144,14 @@ class SocialAuthController extends Controller
         } catch (ValidationException) {
             // Le callback est ouvert dans un navigateur : on renvoie vers le
             // frontend avec un code d'erreur plutôt qu'une réponse JSON brute.
-            return $this->errorRedirect('account_link_required', $provider);
+            return $this->errorRedirect('account_link_required', $provider, $challenge);
         }
 
         // Ne pas purger les sessions ici : auparavant chaque connexion Google
         // déconnectait l'utilisateur de tous ses autres appareils. La révocation
         // reste une action explicite (logout, changement de mot de passe).
         return redirect()
-            ->away($this->frontendUrl().'/auth/callback?code='.$this->handoff->issue($user))
+            ->away($this->callbackUrl($challenge).'?code='.$this->handoff->issue($user, $challenge))
             ->withoutCookie($this->stateCookieName($provider));
     }
 
@@ -134,9 +165,10 @@ class SocialAuthController extends Controller
     {
         $validated = $request->validate([
             'code' => 'required|string|size:64',
+            'code_verifier' => ['nullable', 'string', 'min:43', 'max:128', 'regex:/^[A-Za-z0-9._~-]+$/'],
         ]);
 
-        $user = $this->handoff->redeem($validated['code']);
+        $user = $this->handoff->redeem($validated['code'], $validated['code_verifier'] ?? null);
 
         if ($user === null) {
             return response()->json([
@@ -238,11 +270,24 @@ class SocialAuthController extends Controller
         return 'oauth_state_'.$provider;
     }
 
-    private function errorRedirect(string $code, string $provider): RedirectResponse
+    private function errorRedirect(string $code, string $provider, ?string $challenge = null): RedirectResponse
     {
         return redirect()
-            ->away($this->frontendUrl().'/auth/callback?error='.$code)
+            ->away($this->callbackUrl($challenge).'?error='.$code)
             ->withoutCookie($this->stateCookieName($provider));
+    }
+
+    /**
+     * Retour vers le frontend web, ou vers l'application native (lien profond)
+     * quand la connexion a été lancée avec un défi PKCE.
+     */
+    private function callbackUrl(?string $challenge): string
+    {
+        if ($challenge !== null) {
+            return (string) config('app.mobile_callback_url', 'fintrack://auth/callback');
+        }
+
+        return $this->frontendUrl().'/auth/callback';
     }
 
     private function guardProvider(string $provider): void

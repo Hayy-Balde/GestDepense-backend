@@ -33,6 +33,10 @@ return [
         'https://gestdepense.vercel.app',
         // Comparaison exacte avec l'en-tête Origin : sans `/` final.
         rtrim((string) env('FRONTEND_URL', ''), '/'),
+        // Application Android (Capacitor) : la WebView sert l'appli depuis cette origine.
+        'https://localhost',
+        // Application macOS (Electron) : protocole interne de l'appli.
+        'app://fintrack',
     ],
 
     'allowed_origins_patterns' => [],

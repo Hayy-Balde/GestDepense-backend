@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Api\V1\EmailVerificationController;
 use App\Http\Controllers\Api\V1\SettingsController;
+use App\Http\Middleware\EnsureIdempotentWrite;
+use App\Http\Middleware\RejectStaleWrite;
 use Illuminate\Support\Facades\Route;
 
 // Social Auth (without prefix — full URL needed for OAuth redirects)
@@ -65,7 +67,14 @@ Route::prefix('v1/auth')->group(function () {
 });
 
 // Protected API Routes
-Route::prefix('v1')->middleware(['auth:sanctum', 'verified'])->group(function () {
+// Écritures différées du mode hors ligne : rejouables sans doublon
+// (Idempotency-Key) et refusées en 409 si la ligne a changé entre-temps.
+Route::prefix('v1')->middleware([
+    'auth:sanctum',
+    'verified',
+    EnsureIdempotentWrite::class,
+    RejectStaleWrite::class,
+])->group(function () {
     // Taux de conversion vers la devise du profil (totaux côté client)
     Route::get('reporting-rates', 'App\Http\Controllers\Api\V1\ReportingRateController@index');
 
