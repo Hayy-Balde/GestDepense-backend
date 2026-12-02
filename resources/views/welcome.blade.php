@@ -128,12 +128,12 @@
             <div class="card">
                 <span class="icon">🔗</span>
                 <div class="label">Frontend</div>
-                <div class="value"><a href="{{ env('FRONTEND_URL', '#') }}" target="_blank" rel="noopener">Fin-Track.app ↗</a></div>
+                <div class="value"><a href="{{ config('app.frontend_url') }}" target="_blank" rel="noopener">Fin-Track.app ↗</a></div>
             </div>
         </div>
 
         <div class="links">
-            <a href="{{ env('FRONTEND_URL', '#') }}" target="_blank" rel="noopener" class="primary">
+            <a href="{{ config('app.frontend_url') }}" target="_blank" rel="noopener" class="primary">
                 Accéder à l'application
             </a>
             <a href="{{ route('health') }}" class="secondary">

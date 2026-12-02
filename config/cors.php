@@ -28,7 +28,11 @@ return [
         'http://127.0.0.1:5173',
         'http://localhost:5174',
         'http://127.0.0.1:5174',
-        env('FRONTEND_URL'),
+        // Frontend de production (Vercel), autorisé même si FRONTEND_URL
+        // n'est pas défini sur Render.
+        'https://gestdepense.vercel.app',
+        // Comparaison exacte avec l'en-tête Origin : sans `/` final.
+        rtrim((string) env('FRONTEND_URL', ''), '/'),
     ],
 
     'allowed_origins_patterns' => [],
