@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AdminController;
 use App\Http\Controllers\Api\V1\EmailVerificationController;
 use App\Http\Controllers\Api\V1\SettingsController;
 use App\Http\Middleware\EnsureIdempotentWrite;
@@ -166,4 +167,10 @@ Route::prefix('v1')->middleware([
 
     // Recherche globale
     Route::get('search', 'App\Http\Controllers\Api\V1\SearchController@search');
+});
+
+// Espace d'administration : vue d'ensemble de la plateforme.
+Route::prefix('v1/admin')->middleware(['auth:sanctum', 'verified', 'admin', 'throttle:60,1'])->group(function () {
+    Route::get('overview', [AdminController::class, 'overview']);
+    Route::get('users', [AdminController::class, 'users']);
 });
