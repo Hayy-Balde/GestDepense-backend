@@ -59,7 +59,7 @@ services:
       - key: SANCTUM_STATEFUL_DOMAINS
         sync: false
       - key: FRONTEND_URL
-        sync: false
+        value: https://gestdepense.vercel.app
       # Clé de chiffrement applicative : `sync: false` = à saisir dans le
       # tableau de bord Render. Ne jamais la committer.
       - key: APP_KEY
