@@ -7,7 +7,10 @@ use App\Repositories\Interfaces\ExpenseRepositoryInterface;
 use App\Services\ReportingCurrency;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\ServiceProvider;
+use Symfony\Component\Mailer\Bridge\Brevo\Transport\BrevoTransportFactory;
+use Symfony\Component\Mailer\Transport\Dsn;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -28,6 +31,12 @@ class AppServiceProvider extends ServiceProvider
     {
         // Pour les JsonResource
         JsonResource::withoutWrapping();
+
+        // Brevo par son API HTTPS : Render (offre gratuite) bloque le SMTP
+        // sortant (ports 25, 465 et 587). MAIL_MAILER=brevo + BREVO_API_KEY.
+        Mail::extend('brevo', fn () => (new BrevoTransportFactory)->create(
+            new Dsn('brevo+api', 'default', (string) config('services.brevo.key')),
+        ));
 
         // Optionnel : Forcer l'encodage JSON par défaut
         JsonResponse::macro('customEncoding', function ($data) {

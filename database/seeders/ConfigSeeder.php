@@ -9,6 +9,10 @@ use App\Models\DebtType;
 use App\Models\PaymentMethod;
 use Illuminate\Database\Seeder;
 
+/**
+ * Listes de configuration. `firstOrCreate` : une entrée déjà présente (et
+ * peut-être modifiée depuis l'administration) n'est jamais écrasée.
+ */
 class ConfigSeeder extends Seeder
 {
     public function run(): void
@@ -33,7 +37,7 @@ class ConfigSeeder extends Seeder
         ];
 
         foreach ($types as $index => $type) {
-            AccountType::updateOrCreate(['value' => $type['value']], $type + ['sort_order' => $index]);
+            AccountType::firstOrCreate(['value' => $type['value']], $type + ['sort_order' => $index]);
         }
     }
 
@@ -50,7 +54,7 @@ class ConfigSeeder extends Seeder
         ];
 
         foreach ($methods as $index => $method) {
-            PaymentMethod::updateOrCreate(['value' => $method['value']], $method + ['sort_order' => $index]);
+            PaymentMethod::firstOrCreate(['value' => $method['value']], $method + ['sort_order' => $index]);
         }
     }
 
@@ -64,7 +68,7 @@ class ConfigSeeder extends Seeder
         ];
 
         foreach ($cycles as $index => $cycle) {
-            BillingCycle::updateOrCreate(['value' => $cycle['value']], $cycle + ['sort_order' => $index]);
+            BillingCycle::firstOrCreate(['value' => $cycle['value']], $cycle + ['sort_order' => $index]);
         }
     }
 
@@ -76,7 +80,7 @@ class ConfigSeeder extends Seeder
         ];
 
         foreach ($types as $index => $type) {
-            DebtType::updateOrCreate(['value' => $type['value']], $type + ['sort_order' => $index]);
+            DebtType::firstOrCreate(['value' => $type['value']], $type + ['sort_order' => $index]);
         }
     }
 
@@ -91,7 +95,7 @@ class ConfigSeeder extends Seeder
         ];
 
         foreach ($currencies as $currency) {
-            Currency::updateOrCreate(['code' => $currency['code']], $currency);
+            Currency::firstOrCreate(['code' => $currency['code']], $currency);
         }
     }
 }
