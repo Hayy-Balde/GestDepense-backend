@@ -55,7 +55,14 @@ return [
     'url' => env('APP_URL', 'http://localhost'),
 
     // Sans `/` final : l'origine sert aussi à la comparaison CORS, qui est exacte.
-    'frontend_url' => rtrim((string) env('FRONTEND_URL', 'http://localhost:12005'), '/'),
+    // Par défaut : le frontend Vercel quand l'API tourne sur Render (APP_URL
+    // en *.onrender.com), le serveur Vite sinon.
+    'frontend_url' => rtrim((string) env(
+        'FRONTEND_URL',
+        str_ends_with((string) parse_url((string) env('APP_URL'), PHP_URL_HOST), '.onrender.com')
+            ? 'https://gestdepense.vercel.app'
+            : 'http://localhost:12005',
+    ), '/'),
 
     /*
     |--------------------------------------------------------------------------
