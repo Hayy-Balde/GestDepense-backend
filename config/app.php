@@ -54,7 +54,8 @@ return [
 
     'url' => env('APP_URL', 'http://localhost'),
 
-    'frontend_url' => env('FRONTEND_URL', 'http://localhost:12005'),
+    // Sans `/` final : l'origine sert aussi à la comparaison CORS, qui est exacte.
+    'frontend_url' => rtrim((string) env('FRONTEND_URL', 'http://localhost:12005'), '/'),
 
     /*
     |--------------------------------------------------------------------------
