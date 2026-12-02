@@ -128,4 +128,21 @@ return [
 
     'remember_token_lifetime_minutes' => (int) env('AUTH_REMEMBER_LIFETIME_MINUTES', 60 * 24 * 30),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Administrateurs
+    |--------------------------------------------------------------------------
+    |
+    | Adresses (séparées par des virgules) dont le compte est administrateur,
+    | en plus de ceux qui ont le rôle `admin` en base. Permet de désigner un
+    | administrateur depuis les variables d'environnement de l'hébergeur, sans
+    | accès au shell. L'adresse doit être vérifiée pour que le rôle s'applique.
+    |
+    */
+
+    'admin_emails' => array_values(array_filter(array_map(
+        static fn (string $email): string => strtolower(trim($email)),
+        explode(',', (string) env('ADMIN_EMAILS', '')),
+    ))),
+
 ];

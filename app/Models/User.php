@@ -7,6 +7,7 @@ use App\Notifications\VerifyEmailNotification;
 use App\Support\DefaultCategories;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Database\Eloquent\Attributes\Appends;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -18,6 +19,7 @@ use Laravel\Sanctum\HasApiTokens;
 
 #[Fillable(['name', 'email', 'google_id', 'phone', 'password', 'currency_code', 'timezone', 'locale', 'preferences', 'avatar', 'email_verified_at', 'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_confirmed_at'])]
 #[Hidden(['password', 'remember_token', 'google_id', 'two_factor_secret', 'two_factor_recovery_codes', 'role'])]
+#[Appends(['is_admin'])]
 class User extends Authenticatable implements MustVerifyEmail
 {
     public const ROLE_USER = 'user';
@@ -74,7 +76,23 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function isAdmin(): bool
     {
-        return $this->role === self::ROLE_ADMIN;
+        if ($this->role === self::ROLE_ADMIN) {
+            return true;
+        }
+
+        // Désigné par ADMIN_EMAILS : seulement une fois l'adresse vérifiée,
+        // sinon quiconque s'inscrirait le premier avec cette adresse serait admin.
+        return $this->email_verified_at !== null
+            && in_array(strtolower((string) $this->email), (array) config('auth.admin_emails', []), true);
+    }
+
+    /**
+     * Exposé à l'interface (le rôle lui-même reste masqué) pour afficher
+     * l'espace d'administration ; l'API vérifie le rôle à chaque requête.
+     */
+    public function getIsAdminAttribute(): bool
+    {
+        return $this->isAdmin();
     }
 
     /**

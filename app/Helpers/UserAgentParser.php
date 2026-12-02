@@ -48,4 +48,28 @@ class UserAgentParser
 
         return $browser ? "$browser / $os" : $os;
     }
+
+    /**
+     * Plateforme de l'application : `android` (appli Capacitor, WebView),
+     * `desktop` (appli macOS Electron), `web_mobile` ou `web`.
+     */
+    public static function platform(?string $userAgent): string
+    {
+        $ua = strtolower((string) $userAgent);
+
+        if ($ua === '') {
+            return 'unknown';
+        }
+        if (str_contains($ua, 'electron/')) {
+            return 'desktop';
+        }
+        if (str_contains($ua, 'android') && (str_contains($ua, '; wv)') || str_contains($ua, ' wv)'))) {
+            return 'android';
+        }
+        if (str_contains($ua, 'mobile') || str_contains($ua, 'android') || str_contains($ua, 'iphone') || str_contains($ua, 'ipad')) {
+            return 'web_mobile';
+        }
+
+        return 'web';
+    }
 }
