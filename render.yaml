@@ -64,18 +64,11 @@ services:
       # tableau de bord Render. Ne jamais la committer.
       - key: APP_KEY
         sync: false
+      # Render (offre gratuite) bloque le SMTP sortant : envoi par l'API Brevo.
       - key: MAIL_MAILER
-        value: smtp
-      - key: MAIL_HOST
+        value: brevo
+      - key: BREVO_API_KEY
         sync: false
-      - key: MAIL_PORT
-        value: "587"
-      - key: MAIL_USERNAME
-        sync: false
-      - key: MAIL_PASSWORD
-        sync: false
-      - key: MAIL_ENCRYPTION
-        value: tls
       - key: MAIL_FROM_ADDRESS
         sync: false
       - key: MAIL_FROM_NAME

@@ -25,6 +25,11 @@ done
 # Exécution des migrations obligatoires
 php artisan migrate --force
 
+# Données de référence (devises, types de compte, taux…) : n'insère que les
+# entrées absentes, sans toucher aux modifications faites depuis l'admin.
+php artisan db:seed --class='Database\Seeders\ReferenceDataSeeder' --force \
+    || echo "Données de référence : échec du seed, démarrage poursuivi." >&2
+
 # Création du lien symbolique storage (pour les avatars)
 php artisan storage:link --force 2>/dev/null || true
 
