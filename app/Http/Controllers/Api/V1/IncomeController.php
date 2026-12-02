@@ -28,7 +28,11 @@ class IncomeController extends Controller
             $incomes->whereBetween('date', [$request->start_date, $request->end_date]);
         }
 
-        return response()->json($incomes->latest('date')->paginate(15));
+        // `per_page` (200 au plus) : l'appli télécharge l'historique en peu de
+        // requêtes pour le consulter hors ligne.
+        $perPage = min(max((int) $request->integer('per_page', 15), 1), 200);
+
+        return response()->json($incomes->latest('date')->paginate($perPage));
     }
 
     public function store(Request $request)
