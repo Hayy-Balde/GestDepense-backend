@@ -51,5 +51,28 @@ if [ "${RUN_QUEUE_WORKER:-true}" = "true" ]; then
     php artisan queue:work --sleep=3 --tries=3 --max-time=3600 --verbose &
 fi
 
+# Maintien en éveil depuis le serveur lui-même.
+#
+# L'offre gratuite de Render endort le service après 15 min sans requête
+# entrante. Le service appelle donc sa propre URL publique toutes les 5 min :
+# la requête repasse par le proxy de Render et compte comme du trafic. Ce
+# mécanisme ne peut pas réveiller un service déjà endormi (le processus est
+# arrêté) : le workflow GitHub `keep-alive.yml` s'en charge.
+# RENDER_EXTERNAL_URL est fournie automatiquement par Render ; hors Render,
+# rien ne démarre sauf si KEEP_ALIVE_URL est définie.
+KEEP_ALIVE_TARGET="${KEEP_ALIVE_URL:-${RENDER_EXTERNAL_URL:-}}"
+if [ "${KEEP_ALIVE:-true}" = "true" ] && [ -n "$KEEP_ALIVE_TARGET" ]; then
+    KEEP_ALIVE_TARGET="${KEEP_ALIVE_TARGET%/}/health"
+    echo "Keep-alive interne : ${KEEP_ALIVE_TARGET} toutes les ${KEEP_ALIVE_INTERVAL:-300} s."
+    (
+        sleep 60
+        while true; do
+            curl -fsS -o /dev/null --max-time 60 "$KEEP_ALIVE_TARGET" \
+                || echo "Keep-alive interne : échec de l'appel à ${KEEP_ALIVE_TARGET}" >&2
+            sleep "${KEEP_ALIVE_INTERVAL:-300}"
+        done
+    ) &
+fi
+
 # Démarrage de PHP-FPM au premier plan
 php-fpm -F -R

@@ -1,7 +1,7 @@
 FROM php:8.4-fpm-alpine
 
 # System dependencies
-RUN apk add --no-cache nginx libzip-dev postgresql-dev oniguruma-dev \
+RUN apk add --no-cache curl nginx libzip-dev postgresql-dev oniguruma-dev \
     && docker-php-ext-install pdo_pgsql mbstring zip opcache
 
 # Composer
